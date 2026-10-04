@@ -142,6 +142,13 @@ test('transfer: inactive token refused, claim works once, new owner sees no note
   assert.deepEqual(Object.keys(prev.data[0]).sort(), ['checked_at', 'result', 'source']);
   assert.equal(prev.data[0].source, 'previous home');
 
+  const all = await b.rpc('previous_checks_mine');
+  assert.equal(all.error, null);
+  assert.deepEqual(Object.keys(all.data[0]).sort(), ['checked_at', 'plant_id', 'result', 'source']);
+  assert.ok(all.data.every((r) => r.plant_id === plantId));
+  assert.deepEqual((await a.rpc('previous_checks_mine')).data, [], 'old owner gets nothing back');
+  assert.ok((await anon.rpc('previous_checks_mine')).error, 'logged out refused');
+
   const gql = await graphql(b, `{
     plantsCollection { edges { node { id owner_id notes } } }
     checksCollection { edges { node { owner_id note } } }

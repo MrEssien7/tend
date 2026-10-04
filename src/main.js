@@ -2,6 +2,7 @@ import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/app.css';
 import * as store from './storage.js';
+import { AUTH_METHOD, getSession, onAuthChange, signIn, signOut } from './auth.js';
 import { plantStatus, sortByUrgency, suggestInterval, checksFor, daysBetween } from './status.js';
 
 const app = document.getElementById('app');
@@ -32,6 +33,11 @@ function nextText(s) {
   return fmtDate(s.nextCheck);
 }
 
+// "Previous home" checks for one plant (claimed plants only; see previous_checks_mine()).
+const previousFor = (data, plantId) =>
+  (data.previous ?? []).filter((c) => c.plant_id === plantId).sort((a, b) => new Date(b.checked_at) - new Date(a.checked_at));
+const statusOf = (data, plant) => plantStatus(plant, data.checks, new Date(), previousFor(data, plant.id));
+
 const STATUS_LABEL = { due: 'Due', soon: 'Soon', fine: 'Fine' };
 const badge = (status) => `<span class="badge ${status}">${STATUS_LABEL[status]}</span>`;
 const metaLine = (p) => [p.room, p.species].filter(Boolean).map(esc).join(' · ');
@@ -45,10 +51,11 @@ function header(right = '') {
   </header>`;
 }
 
-function listView({ plants, checks }) {
+function listView(data) {
+  const { plants } = data;
   const active = plants.filter((p) => !isArchived(p));
   const archivedCount = plants.length - active.length;
-  const items = sortByUrgency(active.map((plant) => ({ plant, status: plantStatus(plant, checks) })));
+  const items = sortByUrgency(active.map((plant) => ({ plant, status: statusOf(data, plant) })));
   const due = items.filter((i) => i.status.status === 'due').length;
 
   const summary = !items.length
@@ -70,7 +77,10 @@ function listView({ plants, checks }) {
       <h1 class="display">Plants</h1>
       ${summary}
       ${body}
-      ${archivedCount ? `<p class="archived-link"><a href="#/archived">${plural(archivedCount, 'archived plant')}</a></p>` : ''}
+      <p class="foot-links">
+        ${archivedCount ? `<a href="#/archived">${plural(archivedCount, 'archived plant')}</a>` : ''}
+        <button type="button" class="linkish" data-signout>Sign out</button>
+      </p>
     </main>`;
 }
 
@@ -91,15 +101,25 @@ function card({ plant, status: s }) {
   </li>`;
 }
 
-function plantView({ plants, checks }, plantId) {
+function plantView(data, plantId) {
+  const { plants, checks } = data;
   const plant = plants.find((p) => p.id === plantId);
   if (!plant) return notFound();
   const archived = isArchived(plant);
-  const s = plantStatus(plant, checks);
+  const s = statusOf(data, plant);
   const mine = checksFor(plant.id, checks);
+  const previous = previousFor(data, plant.id);
   const suggestion = suggestInterval(plant, checks);
 
-  const history = mine.length
+  // Previous-home checks are always older than this owner's, so they sit at the end.
+  const previousRows = previous
+    .map((c) => `<li class="${c.result === 'watered' ? 'watered' : 'skipped'} previous">
+        <span class="tag">${c.result === 'watered' ? 'Watered' : 'Skipped'} · previous home</span>
+        <time datetime="${esc(c.checked_at)}">${fmtDateTime(new Date(c.checked_at))}</time>
+      </li>`)
+    .join('');
+
+  const history = mine.length || previous.length
     ? `<ol class="timeline">${mine
         .map((c, i) => {
           const t = new Date(c.checked_at);
@@ -116,7 +136,7 @@ function plantView({ plants, checks }, plantId) {
             ${c.note ? `<span class="note">${esc(c.note)}</span>` : ''}
           </li>`;
         })
-        .join('')}</ol>`
+        .join('')}${previousRows}</ol>${previous.length ? `<p class="muted small-print">Checks from its previous home move the next check date. The suggestion learns only from yours.</p>` : ''}`
     : `<p class="muted">No checks logged yet.</p>`;
 
   const suggest = suggestion
@@ -131,11 +151,11 @@ function plantView({ plants, checks }, plantId) {
     ? ''
     : `<section class="check" aria-labelledby="check-h">
         <h2 id="check-h" class="label">How's the soil?</h2>
-        <div class="check-buttons">
-          <button class="result watered" type="button" data-check="watered">Dry, watered</button>
-          <button class="result skipped" type="button" data-check="skipped">Moist, skipped</button>
-        </div>
         <label class="check-note">Note <span class="opt">optional</span><input name="note" maxlength="200" autocomplete="off" /></label>
+        <div class="check-buttons">
+          <button class="result" type="button" data-check="watered">Dry, watered</button>
+          <button class="result" type="button" data-check="skipped">Moist, skipped</button>
+        </div>
       </section>`;
 
   return `${header(`<a class="btn ghost small" href="#/">All plants</a>`)}
@@ -154,7 +174,7 @@ function plantView({ plants, checks }, plantId) {
       ${plant.notes ? `<section class="notes"><h3 class="label">Notes</h3><p>${esc(plant.notes)}</p></section>` : ''}
       ${archived ? '' : suggest}
       <section class="history">
-        <h3 class="label">History · ${plural(mine.length, 'check')}</h3>
+        <h3 class="label">History · ${plural(mine.length, 'check')}${previous.length ? ` + ${previous.length} from previous home` : ''}</h3>
         ${history}
       </section>
       <div class="row-actions">
@@ -201,6 +221,33 @@ function archivedView({ plants }) {
     </main>`;
 }
 
+function signInView(state = {}) {
+  const magic = AUTH_METHOD === 'magic-link';
+  if (state.sent) {
+    return `${header()}
+      <main class="wrap narrow"><h1 class="display">Check your email</h1>
+      <p class="summary">A sign-in link is on its way to <b>${esc(state.email)}</b>.</p></main>`;
+  }
+  return `${header()}
+    <main class="wrap narrow">
+      <h1 class="display">Sign in</h1>
+      <p class="summary">Tend is private. Sign in to see and log your plants.</p>
+      <form class="form" data-signin novalidate>
+        <label>Email<input name="email" type="email" required autocomplete="username" inputmode="email" value="${esc(state.email ?? '')}" /></label>
+        ${magic ? '' : '<label>Password<input name="password" type="password" required autocomplete="current-password" /></label>'}
+        <p class="form-error" role="alert" ${state.error ? '' : 'hidden'}>${esc(state.error ?? '')}</p>
+        <button class="btn dark" type="submit">${magic ? 'Email me a link' : 'Sign in'}</button>
+      </form>
+    </main>`;
+}
+
+function errorView(message) {
+  return `${header()}
+    <main class="wrap narrow"><h1 class="display">Hmm</h1>
+    <p class="summary">${esc(message)}</p>
+    <button class="btn dark" type="button" data-retry>Try again</button></main>`;
+}
+
 function notFound() {
   return `${header(`<a class="btn ghost small" href="#/">All plants</a>`)}
     <main class="wrap narrow"><h1 class="display">Not found</h1><p class="muted">That plant doesn't exist.</p></main>`;
@@ -208,8 +255,20 @@ function notFound() {
 
 /* ---------- Router ---------- */
 
+let session = null;
+
 async function render() {
-  const data = await store.getAll();
+  if (!session) {
+    app.innerHTML = signInView();
+    return;
+  }
+  let data;
+  try {
+    data = await store.getAll();
+  } catch (ex) {
+    app.innerHTML = errorView(ex.message);
+    return;
+  }
   const hash = location.hash.replace(/^#/, '') || '/';
   let m;
   let html;
@@ -254,12 +313,32 @@ function hideToast() {
 /* ---------- Actions ---------- */
 
 document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-signout]')) {
+    hideToast();
+    await signOut();
+    return;
+  }
+  if (e.target.closest('[data-retry]')) {
+    await render();
+    return;
+  }
+  if (e.target.closest('[data-dismiss]')) {
+    hideToast();
+    return;
+  }
   const result = e.target.closest('[data-check]');
   if (result) {
     const main = result.closest('[data-plant]');
     app.querySelectorAll('[data-check]').forEach((b) => (b.disabled = true));
     const note = main.querySelector('input[name="note"]')?.value ?? '';
-    const check = await store.logCheck(main.dataset.plant, result.dataset.check, note);
+    let check;
+    try {
+      check = await store.logCheck(main.dataset.plant, result.dataset.check, note);
+    } catch (ex) {
+      app.querySelectorAll('[data-check]').forEach((b) => (b.disabled = false));
+      showError(ex.message);
+      return;
+    }
     const name = esc(main.dataset.name);
     // Back to the list, ready for the next plant.
     location.hash = '#/';
@@ -270,7 +349,11 @@ document.addEventListener('click', async (e) => {
     const id = pendingUndo;
     hideToast();
     if (id) {
-      await store.deleteCheck(id);
+      try {
+        await store.deleteCheck(id);
+      } catch (ex) {
+        showError(`Couldn’t undo: ${ex.message}`);
+      }
       await render();
     }
     return;
@@ -278,7 +361,12 @@ document.addEventListener('click', async (e) => {
   const archive = e.target.closest('[data-archive]');
   if (archive) {
     const toArchived = archive.dataset.to === 'true';
-    await store.setArchived(archive.dataset.archive, toArchived);
+    try {
+      await store.setArchived(archive.dataset.archive, toArchived);
+    } catch (ex) {
+      showError(ex.message);
+      return;
+    }
     if (toArchived) location.hash = '#/';
     else await render();
     return;
@@ -287,13 +375,33 @@ document.addEventListener('click', async (e) => {
   if (apply) {
     const id = location.hash.match(/^#\/plant\/([\w-]+)/)?.[1];
     if (id) {
-      await store.updatePlant(id, { check_interval_days: Number(apply.dataset.applyInterval) });
+      try {
+        await store.updatePlant(id, { check_interval_days: Number(apply.dataset.applyInterval) });
+      } catch (ex) {
+        showError(ex.message);
+        return;
+      }
       await render();
     }
   }
 });
 
 document.addEventListener('submit', async (e) => {
+  const signin = e.target.closest('[data-signin]');
+  if (signin) {
+    e.preventDefault();
+    const input = Object.fromEntries(new FormData(signin));
+    signin.querySelector('button[type="submit"]').disabled = true;
+    try {
+      const r = await signIn(input);
+      if (r.sent) app.innerHTML = signInView({ sent: true, email: input.email });
+      // After a password sign-in, onAuthChange re-renders.
+    } catch (ex) {
+      app.innerHTML = signInView({ email: input.email, error: ex.message });
+      app.querySelector(AUTH_METHOD === 'magic-link' ? 'input[name="email"]' : 'input[name="password"]')?.focus();
+    }
+    return;
+  }
   const form = e.target.closest('[data-form]');
   if (!form) return;
   e.preventDefault();
@@ -310,9 +418,30 @@ document.addEventListener('submit', async (e) => {
   }
 });
 
+function showError(message) {
+  clearTimeout(toastTimer);
+  pendingUndo = null;
+  toastEl.innerHTML = `<span>${esc(message)}</span><button type="button" data-dismiss>OK</button>`;
+  toastEl.hidden = false;
+}
+
 // Re-render when the tab comes back, so dates stay correct on a phone left open overnight.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && !app.querySelector('form, input:focus')) render();
+  if (document.visibilityState === 'visible' && session && !app.querySelector('form, input:focus')) render();
 });
 
-render();
+onAuthChange((event, s) => {
+  const was = session?.user.id;
+  session = s;
+  // Token refreshes don't need a re-render; signing in or out does.
+  if (was !== s?.user.id) {
+    if (!s) location.hash = '#/';
+    render();
+  }
+});
+
+app.innerHTML = `${header()}<main class="wrap"><p class="muted">Loading…</p></main>`;
+getSession().then((s) => {
+  session = s;
+  render();
+});

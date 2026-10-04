@@ -1,25 +1,9 @@
-// Storage boundary. The UI only talks to these async functions, so the Supabase version can replace
-// this localStorage body without touching anything else. Rows use the database's column names.
+// Storage boundary, now backed by Supabase. The UI only talks to these async functions. Rows use
+// the database column names. owner_id and checked_at are set by the database, never sent from here.
+import { supabase } from './supabase.js';
 
-const KEY = 'tend:v2';
 const RESULTS = ['watered', 'skipped'];
-
-function load() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const data = JSON.parse(raw);
-      return { plants: data.plants ?? [], checks: data.checks ?? [] };
-    }
-  } catch {}
-  return { plants: [], checks: [] };
-}
-
-function save(data) {
-  localStorage.setItem(KEY, JSON.stringify(data));
-}
-
-const id = () => crypto.randomUUID();
+const PAGE = 1000; // PostgREST's default row cap per request
 
 function cleanPlant(input) {
   const name = String(input.name ?? '').trim();
@@ -37,49 +21,71 @@ function cleanPlant(input) {
   };
 }
 
+function fail(error) {
+  if (!error) return;
+  if (error.message?.includes('Failed to fetch')) throw new Error('Can’t reach the server. Check your connection.');
+  throw new Error(error.message || 'Something went wrong.');
+}
+
+// Reads every row, a page at a time, so history past 1000 checks isn't silently cut off.
+async function all(query) {
+  const rows = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await query().range(from, from + PAGE - 1);
+    fail(error);
+    rows.push(...data);
+    if (data.length < PAGE) return rows;
+  }
+}
+
+// { plants, checks, previous } — previous holds "previous home" checks for claimed plants.
 export async function getAll() {
-  return load();
+  const [plants, checks, previous] = await Promise.all([
+    all(() => supabase.from('plants').select('*').order('created_at')),
+    all(() => supabase.from('checks').select('id, plant_id, checked_at, result, note').order('checked_at')),
+    all(() => supabase.rpc('previous_checks_mine').order('checked_at')),
+  ]);
+  return { plants, checks, previous };
 }
 
 export async function createPlant(input) {
-  const data = load();
-  const plant = { id: id(), ...cleanPlant(input), archived_at: null, created_at: new Date().toISOString() };
-  data.plants.push(plant);
-  save(data);
-  return plant;
+  const { data, error } = await supabase.from('plants').insert(cleanPlant(input)).select().single();
+  fail(error);
+  return data;
 }
 
 export async function updatePlant(plantId, input) {
-  const data = load();
-  const plant = data.plants.find((p) => p.id === plantId);
-  if (!plant) throw new Error('Plant not found.');
-  Object.assign(plant, cleanPlant({ ...plant, ...input }));
-  save(data);
-  return plant;
+  const { data: current, error: e1 } = await supabase.from('plants').select('*').eq('id', plantId).single();
+  fail(e1);
+  const { data, error } = await supabase.from('plants').update(cleanPlant({ ...current, ...input })).eq('id', plantId).select().single();
+  fail(error);
+  return data;
 }
 
 export async function setArchived(plantId, archived) {
-  const data = load();
-  const plant = data.plants.find((p) => p.id === plantId);
-  if (!plant) throw new Error('Plant not found.');
-  plant.archived_at = archived ? new Date().toISOString() : null;
-  save(data);
-  return plant;
+  const { data, error } = await supabase
+    .from('plants')
+    .update({ archived_at: archived ? new Date().toISOString() : null })
+    .eq('id', plantId)
+    .select()
+    .single();
+  fail(error);
+  return data;
 }
 
 export async function logCheck(plantId, result, note = '') {
   if (!RESULTS.includes(result)) throw new Error('Unknown result.');
-  const data = load();
-  if (!data.plants.some((p) => p.id === plantId)) throw new Error('Plant not found.');
-  const check = { id: id(), plant_id: plantId, checked_at: new Date().toISOString(), result, note: String(note).trim() || null };
-  data.checks.push(check);
-  save(data);
-  return check;
+  const { data, error } = await supabase
+    .from('checks')
+    .insert({ plant_id: plantId, result, note: String(note).trim() || null })
+    .select('id, plant_id, checked_at, result, note')
+    .single();
+  fail(error);
+  return data;
 }
 
 // Used by Undo.
 export async function deleteCheck(checkId) {
-  const data = load();
-  data.checks = data.checks.filter((c) => c.id !== checkId);
-  save(data);
+  const { error } = await supabase.from('checks').delete().eq('id', checkId);
+  fail(error);
 }

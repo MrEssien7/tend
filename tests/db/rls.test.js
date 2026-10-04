@@ -62,7 +62,7 @@ test('signed-in users can call exactly the intended functions', async () => {
     select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')
     order by 1`);
-  assert.deepEqual(rows.map((r) => r.proname), ['create_claim_token', 'mark_sold', 'previous_checks', 'rotate_calendar_token']);
+  assert.deepEqual(rows.map((r) => r.proname), ['create_claim_token', 'mark_sold', 'previous_checks', 'previous_checks_mine', 'rotate_calendar_token']);
 });
 
 /* ---------- Logged out ---------- */
@@ -312,4 +312,18 @@ test('previous_checks returns nothing to anyone but the current owner', async ()
   await claim(token);
   assert.equal(await count(asMe, 'select * from previous_checks($1)', [id]), 0);
   assert.equal(await count(asOther, 'select * from previous_checks($1)', [id]), 0);
+});
+
+test('previous_checks_mine: all my plants at once, same four safe columns, nothing from others', async () => {
+  const { id, token } = await soldPlantWithToken();
+  await asMe('select mark_sold($1)', [id]);
+  await claim(token);
+  const mine = await asBuyer('select * from previous_checks_mine()');
+  assert.deepEqual(mine.fields.map((f) => f.name), ['plant_id', 'checked_at', 'result', 'source']);
+  assert.ok(mine.rows.length >= 1 && mine.rows.every((r) => r.source === 'previous home'));
+  const flat = JSON.stringify(mine.rows);
+  assert.ok(!flat.includes(me) && !flat.includes('secret check note'));
+  assert.equal(await count(asOther, 'select * from previous_checks_mine()'), 0);
+  assert.equal(await count(asMe, 'select * from previous_checks_mine() where plant_id = $1', [id]), 0);
+  await assert.rejects(asAnon('select * from previous_checks_mine()'), DENIED);
 });
