@@ -365,3 +365,23 @@ test('profiles: users can set their own timezone only', async () => {
   assert.equal((await asOther(`update profiles set timezone = 'Asia/Tokyo' where id = $1 returning id`, [me])).rows.length, 0);
   assert.equal((await db.query('select timezone from profiles where id = $1', [me])).rows[0].timezone, 'Europe/London');
 });
+
+/* ---------- Daily email ---------- */
+
+test('daily_digest_candidates: service role only; plants, timezone and email, never notes', async () => {
+  const rows = (await asService('select daily_digest_candidates() as d')).rows[0].d;
+  const mine = rows.find((r) => r.owner_id === me);
+  assert.equal(mine.email, 'owner@test.invalid');
+  assert.ok(mine.plants.length > 0);
+  assert.ok(mine.plants.every((p) => Object.keys(p).sort().join() === 'check_interval_days,id,last_checked_at,name'));
+  assert.ok(!JSON.stringify(rows).includes('private note'));
+  await assert.rejects(asMe('select daily_digest_candidates()'), DENIED);
+  await assert.rejects(asAnon('select daily_digest_candidates()'), DENIED);
+});
+
+test('email_sends: no client access; one row per owner per day', async () => {
+  await assert.rejects(asMe('select * from email_sends'), DENIED);
+  await assert.rejects(asMe(`insert into email_sends (owner_id, local_date) values ($1, '2026-10-10')`, [me]), DENIED);
+  await asService(`insert into email_sends (owner_id, local_date) values ($1, '2026-10-10')`, [me]);
+  await assert.rejects(asService(`insert into email_sends (owner_id, local_date) values ($1, '2026-10-10')`, [me]), /duplicate key/);
+});
