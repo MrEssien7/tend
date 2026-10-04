@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.netlify/
+.env
+.env.*
+!.env.example
+screenshots/
+.claude/settings.local.json
+tend-build-prompt.md
+.env.local
