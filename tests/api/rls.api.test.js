@@ -36,8 +36,12 @@ async function graphql(client, query) {
     headers: { apikey: ANON, 'content-type': 'application/json', ...(data.session && { authorization: `Bearer ${data.session.access_token}` }) },
     body: JSON.stringify({ query }),
   });
-  return { status: res.status, body: await res.text() };
+  const body = await res.text();
+  // If pg_graphql is off there is no GraphQL path at all; say so rather than pass silently.
+  if (body.includes('pg_graphql extension is not enabled')) graphqlOff = true;
+  return { status: res.status, body };
 }
+let graphqlOff = false;
 
 before(async () => {
   if (skip) return;
@@ -55,6 +59,7 @@ before(async () => {
 
 after(async () => {
   if (skip || !admin) return;
+  console.log(graphqlOff ? '# GraphQL: pg_graphql is disabled on this project, so there is no GraphQL path to test.' : '# GraphQL: enabled and checked.');
   for (const t of ['transfers', 'claim_tokens', 'checks']) await admin.from(t).delete().in('plant_id', made.plants);
   await admin.from('plants').delete().in('id', made.plants);
   await admin.from('calendar_tokens').delete().in('owner_id', made.users);
