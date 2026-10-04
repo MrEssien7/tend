@@ -79,6 +79,7 @@ function listView(data) {
       ${body}
       <p class="foot-links">
         ${archivedCount ? `<a href="#/archived">${plural(archivedCount, 'archived plant')}</a>` : ''}
+        <a href="#/settings">Settings</a>
         <button type="button" class="linkish" data-signout>Sign out</button>
       </p>
     </main>`;
@@ -221,6 +222,38 @@ function archivedView({ plants }) {
     </main>`;
 }
 
+const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+const feedUrl = (token) => `${location.origin}/calendar/${token}.ics`;
+
+function settingsView(link, fresh) {
+  const status = link
+    ? `<p>Your private link was made ${fmtDate(new Date(link.created_at))}. It's only shown once, when it's made. If you've lost it, make a new one; the old one stops working.</p>`
+    : `<p>No calendar link yet.</p>`;
+  const shown = fresh
+    ? `<div class="feed-link">
+        <p class="label">Your new link · copy it now</p>
+        <input readonly value="${esc(feedUrl(fresh))}" aria-label="Calendar link" data-select-all />
+        <button class="btn dark small" type="button" data-copy="${esc(feedUrl(fresh))}">Copy link</button>
+        <p class="muted small-print">Anyone with this link can see your plant names and check dates, so keep it private.</p>
+      </div>`
+    : '';
+  return `${header(`<a class="btn ghost small" href="#/">All plants</a>`)}
+    <main class="wrap narrow">
+      <h1 class="display">Settings</h1>
+      <section class="settings-block">
+        <h2>Calendar</h2>
+        <p>Subscribe to a private feed and each plant shows up as an all-day "Check: name" event on its next check date. Overdue plants show on today.</p>
+        ${status}
+        ${shown}
+        <button class="btn ${fresh ? 'ghost' : 'dark'} small" type="button" data-rotate data-has="${link ? 'yes' : ''}">${link ? 'Make a new link' : 'Make my calendar link'}</button>
+      </section>
+      <section class="settings-block">
+        <h2>Time zone</h2>
+        <p>Dates use <b>${esc(browserTimeZone())}</b>, from this device.</p>
+      </section>
+    </main>`;
+}
+
 function signInView(state = {}) {
   const magic = AUTH_METHOD === 'magic-link';
   if (state.sent) {
@@ -256,6 +289,8 @@ function notFound() {
 /* ---------- Router ---------- */
 
 let session = null;
+let freshToken = null; // a just-made calendar token, shown once on the next settings render
+let tzSynced = false;
 
 async function render() {
   if (!session) {
@@ -264,6 +299,10 @@ async function render() {
   }
   let data;
   try {
+    if (!tzSynced) {
+      await store.syncTimezone(browserTimeZone());
+      tzSynced = true;
+    }
     data = await store.getAll();
   } catch (ex) {
     app.innerHTML = errorView(ex.message);
@@ -275,6 +314,14 @@ async function render() {
   if (hash === '/') html = listView(data);
   else if (hash === '/new') html = formView(data, null);
   else if (hash === '/archived') html = archivedView(data);
+  else if (hash === '/settings') {
+    try {
+      html = settingsView(await store.getCalendarLink(), freshToken);
+    } catch (ex) {
+      html = errorView(ex.message);
+    }
+    freshToken = null;
+  }
   else if ((m = hash.match(/^\/plant\/([\w-]+)\/edit$/))) html = formView(data, m[1]);
   else if ((m = hash.match(/^\/plant\/([\w-]+)$/))) html = plantView(data, m[1]);
   else html = notFound();
@@ -320,6 +367,39 @@ document.addEventListener('click', async (e) => {
   }
   if (e.target.closest('[data-retry]')) {
     await render();
+    return;
+  }
+  const rotate = e.target.closest('[data-rotate]');
+  if (rotate) {
+    if (rotate.dataset.has && !rotate.dataset.confirm) {
+      rotate.dataset.confirm = '1';
+      rotate.textContent = 'Tap again: the old link will stop working';
+      return;
+    }
+    rotate.disabled = true;
+    try {
+      freshToken = await store.rotateCalendarLink();
+    } catch (ex) {
+      showError(ex.message);
+      rotate.disabled = false;
+      return;
+    }
+    await render();
+    return;
+  }
+  const copy = e.target.closest('[data-copy]');
+  if (copy) {
+    try {
+      await navigator.clipboard.writeText(copy.dataset.copy);
+      copy.textContent = 'Copied';
+    } catch {
+      app.querySelector('[data-select-all]')?.select();
+      copy.textContent = 'Press copy on your keyboard';
+    }
+    return;
+  }
+  if (e.target.closest('[data-select-all]')) {
+    e.target.select();
     return;
   }
   if (e.target.closest('[data-dismiss]')) {
@@ -433,6 +513,7 @@ document.addEventListener('visibilitychange', () => {
 onAuthChange((event, s) => {
   const was = session?.user.id;
   session = s;
+  if (was !== s?.user.id) tzSynced = false;
   // Token refreshes don't need a re-render; signing in or out does.
   if (was !== s?.user.id) {
     if (!s) location.hash = '#/';

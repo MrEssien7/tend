@@ -89,3 +89,30 @@ export async function deleteCheck(checkId) {
   const { error } = await supabase.from('checks').delete().eq('id', checkId);
   fail(error);
 }
+
+/* ---------- Settings ---------- */
+
+// Keeps the profile's timezone in step with the browser, so the calendar feed (computed on a UTC
+// server) uses the same calendar days as the app.
+export async function syncTimezone(timeZone) {
+  const { data, error } = await supabase.from('profiles').select('id, timezone').single();
+  fail(error);
+  if (data.timezone !== timeZone) {
+    const { error: e2 } = await supabase.from('profiles').update({ timezone: timeZone }).eq('id', data.id);
+    fail(e2);
+  }
+}
+
+// The live calendar link's creation date, or null. The link itself is shown only once, when made.
+export async function getCalendarLink() {
+  const { data, error } = await supabase.from('calendar_tokens').select('created_at').is('revoked_at', null).maybeSingle();
+  fail(error);
+  return data;
+}
+
+// Makes a new private link, revoking the old one. Returns the token (shown once).
+export async function rotateCalendarLink() {
+  const { data, error } = await supabase.rpc('rotate_calendar_token');
+  fail(error);
+  return data;
+}

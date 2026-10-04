@@ -327,3 +327,41 @@ test('previous_checks_mine: all my plants at once, same four safe columns, nothi
   assert.equal(await count(asMe, 'select * from previous_checks_mine() where plant_id = $1', [id]), 0);
   await assert.rejects(asAnon('select * from previous_checks_mine()'), DENIED);
 });
+
+/* ---------- Calendar feed ---------- */
+
+test('calendar_feed: owner’s active plants only, previous-home checks count, revoked token gets nothing', async () => {
+  const keep = await newPlant(asOther, 'Feed keep');
+  await newCheck(asOther, keep);
+  const gone = await newPlant(asOther, 'Feed archived');
+  await asOther('update plants set archived_at = now() where id = $1', [gone]);
+  await asOther(`update profiles set timezone = 'America/Detroit'`);
+  const t1 = (await asOther('select rotate_calendar_token() as t')).rows[0].t;
+
+  const feed = (await asService('select calendar_feed($1) as f', [t1])).rows[0].f;
+  assert.equal(feed.timezone, 'America/Detroit');
+  assert.deepEqual(feed.plants.map((p) => p.name), ['Feed keep']);
+  assert.deepEqual(Object.keys(feed.plants[0]).sort(), ['check_interval_days', 'id', 'last_checked_at', 'name']);
+  assert.ok(feed.plants[0].last_checked_at);
+
+  // A claimed plant: the buyer's feed dates it from the previous owner's last check.
+  const { id, token } = await soldPlantWithToken();
+  await asMe('select mark_sold($1)', [id]);
+  await claim(token);
+  const bt = (await asBuyer('select rotate_calendar_token() as t')).rows[0].t;
+  const bf = (await asService('select calendar_feed($1) as f', [bt])).rows[0].f;
+  assert.ok(bf.plants.find((p) => p.id === id).last_checked_at, 'previous-home check moves the date');
+  assert.ok(!JSON.stringify(bf).includes('private note') && !JSON.stringify(bf).includes(me));
+
+  await asOther('select rotate_calendar_token()');
+  assert.equal((await asService('select calendar_feed($1) as f', [t1])).rows[0].f, null, 'revoked');
+  assert.equal((await asService('select calendar_feed($1) as f', ['0'.repeat(64)])).rows[0].f, null, 'unknown');
+  await assert.rejects(asOther('select calendar_feed($1)', [t1]), DENIED);
+  await assert.rejects(asAnon('select calendar_feed($1)', [t1]), DENIED);
+});
+
+test('profiles: users can set their own timezone only', async () => {
+  await asMe(`update profiles set timezone = 'Europe/London'`);
+  assert.equal((await asOther(`update profiles set timezone = 'Asia/Tokyo' where id = $1 returning id`, [me])).rows.length, 0);
+  assert.equal((await db.query('select timezone from profiles where id = $1', [me])).rows[0].timezone, 'Europe/London');
+});
