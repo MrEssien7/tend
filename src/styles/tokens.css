@@ -1,15 +1,30 @@
-/* Palette tokens. Ported verbatim from the approved prototype. */
-:root{
-  /* Palette from Sanzo Wada, A Dictionary of Color Combinations: No. 167 (Ecru, Pale King's Blue, Vandar Poel's Blue)
-     and No. 202 (Turquoise Green, Cobalt Green, Slate Color), with Dark Tyrian Blue for depth. Paper and line are Ecru tints. */
-  --paper:#F4F1EA; --paper-2:#E9E2D4; --ink:#12354E; --ink-2:#4F6470; --line:#D8D0C0;
-  --panel:#12354E; --panel-2:#183F5C; --panel-line:#2B5674; --on-panel:#F2F8FA; --on-panel-2:#A7D4E4;
-  --cobalt:#064F6E; --cobalt-2:#A7D4E4; --sky:#A7D4E4; --mint:#B5DECC; --sea:#96D1AA; --ecru:#C2AE93; --slate:#34454C;
-  --flag:#F9C1CE; --ok:#96D1AA;
-  --f-display:"Archivo", "Arial Narrow", Arial, sans-serif;
-  --f-body:"Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --f-mono:"Geist Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
-  --r:22px; --r-s:14px;
-  --ease:cubic-bezier(.22,1,.36,1);
-  --gut:clamp(10px,1.4vw,18px);
+/* Tend's look: the colours of a clay pot in window light. One quiet ground, one ink, one accent.
+   Terracotta (--mark) has one job: it marks the day you're on, or the thing you chose. */
+:root {
+  --ground: #f6e3d3; /* the wall */
+  --card: #fffbf7; /* where plants stand */
+  --chip: #f8e8db; /* small buttons on a card */
+  --ink: #2a1c16;
+  --mut: #6f5a50; /* second-line text, 5.1:1 on the ground */
+  --mark: #b4492a;
+  --pale: #f1cfb8; /* the giant date, which the line above it repeats */
+  --rhythm: #cf7c55; /* the giant number of days, which nothing repeats, so it has to be read: 3:1 on the card */
+  --clay: linear-gradient(90deg, #dfae8d, #efc7ab 42%, #d59f7c);
+  --edge: #a9826c; /* the outline of a field, 3:1 on white */
+
+  /* Six sizes, and the giant numbers. */
+  --t-num: 30px; /* screen titles */
+  --t-head: 23px; /* the sentence that matters */
+  --t-mid: 20px; /* dates in the strip, small headings */
+  --t-text: 17px;
+  --t-small: 15.5px; /* buttons on a card, second lines */
+  --t-tiny: 13px; /* weekday names and labels in a picture */
+
+  --e: cubic-bezier(.32, .72, 0, 1);
+  --soft: 0 1px 1px rgba(90, 50, 30, .05), 0 12px 30px rgba(120, 66, 38, .11);
+  --float: 0 10px 26px rgba(120, 66, 38, .18);
+
+  --top: max(14px, env(safe-area-inset-top, 0px));
+  --nav-b: max(16px, env(safe-area-inset-bottom, 0px));
+  --under: calc(var(--nav-b) + 56px + 14px); /* room for the bar at the bottom */
 }

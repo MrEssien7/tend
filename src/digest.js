@@ -35,20 +35,20 @@ export function renderDigest(due, appUrl) {
     '',
     ...due.map((e) => `- ${e.name} (${when(e)}): ${link(e)}`),
     '',
-    'Check the soil, then tap Dry, watered or Moist, skipped.',
+    'Feel the soil, then tap Dry or Moist.',
     `Tend · ${appUrl}`,
   ].join('\n');
-  const html = `<!doctype html><html><body style="margin:0;padding:24px 16px;background:#F4F1EA;color:#12354E;font-family:Geist,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:16px;line-height:1.5">
+  const html = `<!doctype html><html><body style="margin:0;padding:28px 16px;background:#f6e3d3;color:#2a1c16;font-family:Onest,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:17px;line-height:1.42">
 <div style="max-width:520px;margin:0 auto">
-<p style="margin:0 0 16px;font-weight:600">${n === 1 ? '1 plant' : `${n} plants`} to check today</p>
+<p style="margin:0 6px 16px;font-size:23px;line-height:1.26;font-weight:600;letter-spacing:-.02em">${n === 1 ? '1 plant is' : `${n} plants are`} waiting today</p>
 ${due
   .map(
-    (e) => `<a href="${escHtml(link(e))}" style="display:block;margin:0 0 10px;padding:14px 16px;border-radius:14px;background:#fff;border:1px solid ${e.overdue || e.neverChecked ? '#F9C1CE' : '#D8D0C0'};color:#12354E;text-decoration:none">
+    (e) => `<a href="${escHtml(link(e))}" style="display:block;margin:0 0 10px;padding:16px 22px;border-radius:28px;background:#fffbf7;color:#2a1c16;text-decoration:none">
 <span style="display:block;font-weight:600">${escHtml(e.name)}</span>
-<span style="display:block;color:#4F6470;font-size:14px">${escHtml(when(e))} · tap to log</span></a>`,
+<span style="display:block;color:${e.overdue ? '#b4492a' : '#6f5a50'};font-size:15.5px">${escHtml(when(e))}</span></a>`,
   )
   .join('\n')}
-<p style="margin:18px 0 0;color:#4F6470;font-size:13px">Check the soil, then tap Dry, watered or Moist, skipped. Sent by Tend because something is due today.</p>
+<p style="margin:18px 6px 0;color:#6f5a50;font-size:15.5px">Feel the soil, then tap Dry or Moist. Tend only writes on days when a plant is waiting.</p>
 </div></body></html>`;
   return { subject, text, html };
 }

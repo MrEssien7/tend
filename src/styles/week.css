@@ -1,0 +1,181 @@
+/* The week: one card where plants stand, a strip of days, one sentence and one button.
+   The card takes whatever height is left, so nothing overlaps on any phone. */
+.week { --pill: 116px; position: fixed; inset: 0; display: grid; grid-template-rows: minmax(210px, 1fr) auto; gap: 14px; max-width: 560px; margin: 0 auto; padding: var(--top) 0 var(--under); overflow: hidden auto; transition: opacity .25s, transform .55s var(--e), visibility 0s; }
+[data-view="page"] .week, [data-view="form"] .week, [data-view="out"] .week { opacity: 0; visibility: hidden; transform: translateX(-46px); transition: opacity .16s, transform .3s, visibility 0s .2s; }
+
+.stage { position: relative; margin: 0 14px; border-radius: 40px; background: var(--card); box-shadow: var(--soft); overflow: hidden; overflow: clip; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.stage-top { position: absolute; z-index: 12; left: 26px; right: 18px; top: 20px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+.stage-top a { pointer-events: auto; }
+.stage h1 { white-space: nowrap; }
+.stage-top p { line-height: 21px; color: var(--mut); }
+.title, .stage-top a { transition: opacity .4s, transform .35s var(--e), background-color .3s; }
+.notnow { position: absolute; z-index: 13; right: 18px; top: 20px; opacity: 0; visibility: hidden; transition: opacity .3s, transform .35s var(--e), visibility 0s .3s; }
+
+/* The date, as large as the card allows. It rolls when the day changes. */
+/* With more than one plant it steps back, so nobody stands in front of it. */
+.num { position: absolute; left: 22px; right: 0; top: 74px; height: var(--nu); transform-origin: 0 0; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(transparent, #000 8%, #000 92%, transparent); transition: opacity .45s, transform .7s var(--e); }
+.some .num { transform: scale(.6); }
+.reel { height: 100%; transform: translate3d(0, calc(var(--nu) * -1 * var(--day, 0)), 0); transition: transform .8s var(--e); }
+.reel b { position: absolute; left: 0; top: calc(var(--nu) * var(--i)); height: var(--nu); font-size: calc(var(--nu) * .98); line-height: var(--nu); font-weight: 700; letter-spacing: -.07em; color: var(--pale); }
+.reel b.two { font-size: calc(var(--nu) * .76); }
+
+/* Plants on the floor of the card */
+.plant { position: absolute; left: 0; bottom: 0; width: 0; height: 0; transform-origin: 0 100%; transition: transform .8s var(--e), opacity .45s; }
+.near .plant { transition: transform .95s var(--e), opacity .45s; }
+.hopper { position: absolute; width: 0; height: 0; }
+.hopper > img, .hopper > .block, .hopper > .shade { transition: opacity .4s; }
+.cutaway .hopper > img { opacity: 0; transition: opacity .4s .14s; }
+.cutaway .hopper > .block { opacity: 0; }
+.hit { position: absolute; left: -84px; bottom: -30px; width: 168px; border-radius: 24px; }
+.crowd .hit { left: -52px; width: 104px; max-height: 40%; }
+.mark { position: absolute; left: -32px; bottom: -20px; width: 64px; height: 9px; border-radius: 5px; background: var(--mark); box-shadow: 0 0 0 4px var(--card); opacity: 0; transition: opacity .3s; }
+.plant.on .mark { opacity: 1; }
+.hop { transform-origin: 0 0; animation: hop 1.1s cubic-bezier(.4, 0, .3, 1); }
+@keyframes hop { 14% { transform: scale(1.05, .93); } 38% { transform: translateY(-46px) scale(.97, 1.04); } 72% { transform: translateY(-40px); } 88% { transform: scale(1.05, .94); } }
+.ledge { position: absolute; left: 0; right: 0; height: 9px; background: linear-gradient(#efc7ab, #d59f7c); box-shadow: 0 5px 8px rgba(120, 66, 38, .1); opacity: 0; transition: opacity .4s; }
+.crowd .num { opacity: 0; }
+.more { position: absolute; z-index: 11; display: grid; place-items: center; width: 52px; height: 52px; margin-left: -26px; border-radius: 26px; background: var(--chip); font-size: var(--t-text); font-weight: 600; text-decoration: none; }
+
+/* An empty pot, before the first plant */
+.bare { opacity: 0; transform: translateY(20px); transition: opacity .2s, transform .6s var(--e); }
+.bare.in { opacity: 1; transform: none; }
+
+/* The pot cut open. It joins the plant where it stands and they change places on the way in. */
+.cutaway-pot { position: absolute; left: 0; width: 0; height: 0; transform-origin: 0 100%; opacity: 0; transition: transform .8s var(--e), opacity .3s; }
+.near .cutaway-pot { transition: transform .95s var(--e), opacity .35s; }
+[data-r="cut"].in .cutaway-pot { opacity: 1; }
+[data-r="cut"] { pointer-events: none; }
+/* Until you answer, the soil is half way between dry and moist: the picture mustn't answer for you. */
+.c-moist { opacity: .5; transition: opacity .35s; }
+[data-answered="skipped"] .c-moist { opacity: 1; }
+.c-soak { clip-path: inset(0 0 var(--from) 0); }
+.puddle { opacity: 0; transition: opacity .4s; }
+.soaked .c-moist { opacity: 0; }
+.soaked .c-soak { clip-path: inset(0 0 var(--to) 0); transition: clip-path 1.25s cubic-bezier(.35, .1, .5, 1) .35s; }
+.soaked .puddle { opacity: 1; transition-delay: 1.3s; }
+.quick.soaked .c-soak { transition: clip-path .85s cubic-bezier(.35, .1, .5, 1) .1s; }
+.quick.soaked .puddle { transition-delay: .8s; }
+/* The finger, or the stick, goes in once the pot has settled, and comes out when you answer. */
+.probe { opacity: 0; transform: translateY(-70px); transition: transform .4s var(--e), opacity .25s; }
+.in .probe { opacity: 1; transform: none; transition: transform .7s var(--e) .4s, opacity .25s .4s; }
+[data-answered="watered"] .probe, [data-answered="skipped"] .probe, .week:not(.near) .probe { opacity: 0; transform: translateY(-70px); transition: transform .4s var(--e), opacity .25s; }
+
+/* Days */
+.low { position: relative; display: grid; gap: 12px; }
+.strip { height: calc(var(--pill) + 20px); margin-bottom: -8px; overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; transition: opacity .3s, transform .5s var(--e), visibility 0s; }
+.strip::-webkit-scrollbar { display: none; }
+.track { position: relative; height: 100%; }
+.track > div { position: absolute; inset: 4px 0 auto; height: var(--pill); }
+.beds i, .pill { position: absolute; width: 50px; height: var(--pill); border-radius: 25px; background: rgba(255, 251, 247, .62); }
+.pill { top: 4px; background: var(--mark); box-shadow: 0 8px 16px rgba(150, 60, 30, .28); }
+.days button { position: absolute; width: 50px; height: var(--pill); border-radius: 25px; text-align: center; transition: color .35s; }
+.days button.on { color: #fff; }
+.days span { position: absolute; left: 0; right: 0; top: 11px; font-size: var(--t-tiny); line-height: 16px; font-weight: 500; }
+.days em { font-style: normal; font-weight: 700; color: var(--mark); }
+.days .on em { color: #fff; }
+.days b { position: absolute; left: 0; right: 0; top: 27px; font-size: var(--t-mid); line-height: 24px; font-weight: 600; letter-spacing: -.02em; }
+.days i { position: absolute; left: 0; right: 0; top: 49px; font-size: var(--t-tiny); line-height: 14px; font-style: normal; font-weight: 600; }
+.days :focus-visible { outline-offset: -3px; }
+.days .on:focus-visible { outline-color: #fff; }
+.minis { pointer-events: none; }
+.mini i { position: absolute; transform: scale(var(--mini, 1)); }
+.mini { position: absolute; bottom: 10px; width: 0; height: 0; transform-origin: 0 0; transition: left 1s cubic-bezier(.5, .02, .25, 1), transform .6s var(--e), opacity .4s; }
+
+/* The sentence and the button */
+.side { display: grid; gap: 12px; padding: 0 20px; }
+.say { min-height: 79px; padding: 0 6px; transition: opacity .3s, transform .5s var(--e), visibility 0s; }
+.say h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.say p { margin-top: 2px; line-height: 23px; color: var(--mut); }
+.side .act { transition: opacity .3s, transform .5s var(--e), visibility 0s; }
+.side .act.off { opacity: 0; visibility: hidden; transform: translateY(12px); }
+
+/* The question */
+.ask { position: absolute; z-index: 5; left: 0; right: 0; top: 0; padding: 0 20px; opacity: 0; visibility: hidden; transform: translateY(46px); transition: opacity .2s, transform .5s var(--e), visibility 0s .2s; }
+.asked { min-height: 107px; padding: 0 6px; }
+.asked p { margin-top: 3px; line-height: 23px; color: var(--mut); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.soil { padding: 7px 7px 13px; border-radius: 30px; background: var(--card); box-shadow: 0 8px 22px rgba(120, 66, 38, .13); text-align: left; }
+.soil i { display: block; height: 62px; border-radius: 24px; background-position: center; background-size: auto 190%; }
+.soil.dry i { background-image: url("../plants/soil-dry.webp"); }
+.soil.moist i { background-image: url("../plants/soil-moist.webp"); }
+.soil b { display: block; margin: 9px 12px 0; font-size: var(--t-mid); line-height: 25px; font-weight: 600; letter-spacing: -.02em; }
+.soil span { margin: 0 12px; font-size: var(--t-small); line-height: 20px; color: var(--mut); }
+[data-answered="watered"] .dry, [data-answered="skipped"] .moist { box-shadow: inset 0 0 0 3px var(--mark); }
+[data-answered="watered"] .moist, [data-answered="skipped"] .dry { opacity: .32; box-shadow: none; }
+.jot { display: grid; justify-items: center; margin-top: 6px; }
+.extras { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 26px; }
+[data-r="takeback"] { min-width: 88px; }
+.week:not([data-answered="watered"], [data-answered="skipped"]) [data-r="takeback"] { display: none; }
+:is([data-answered="watered"], [data-answered="skipped"]) :is(.extras, [data-r="noting"]) { display: none; }
+.jot label { width: 100%; padding-top: 6px; }
+.jot input { width: 100%; min-height: 50px; padding: 0 20px; border: 1.5px solid var(--edge); border-radius: 25px; background: #fff; font: inherit; color: var(--ink); }
+.jot ::placeholder { color: #7a645a; opacity: 1; }
+
+/* While a check is open */
+.near .title, .near .stage-top a, .near .num, .near .ledge { opacity: 0; }
+.near .notnow { opacity: 1; visibility: visible; transition-delay: 0s; }
+[data-mode="after"] .notnow { opacity: 0; visibility: hidden; }
+.near .strip, .near .say, .near .side .act { opacity: 0; visibility: hidden; transform: translateY(-14px); transition-delay: 0s, 0s, .3s; }
+.near .ask { opacity: 1; visibility: visible; transform: none; transition: opacity .3s .18s, transform .6s var(--e), visibility 0s; }
+
+/* No movement while the card is being measured again */
+.still, .still * { transition: none !important; }
+
+/* Short phones, and phones with the browser's bars showing */
+@media (max-height: 700px) {
+  .week { --pill: 98px; --mini: .74; gap: 10px; }
+  .low { gap: 8px; }
+  .side { gap: 8px; }
+  .say { min-height: 56px; }
+  .side .act { min-height: 54px; }
+  .soil i { height: 42px; }
+  .stage-top, .notnow { top: 14px; }
+  .num { top: 64px; }
+  .days b { top: 25px; }
+}
+
+@media (max-height: 600px) and (max-width: 639px) {
+  .week { --pill: 84px; --mini: .6; grid-template-rows: minmax(168px, 1fr) auto; }
+  .low, .side { gap: 6px; }
+  .say { min-height: 52px; }
+  .side .act { min-height: 50px; }
+  .soil i { height: 30px; }
+}
+
+/* Wider than a phone: the days fade out instead of being cut off */
+@media (min-width: 600px) and (min-height: 541px) {
+  .strip { -webkit-mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 48px), transparent); }
+}
+
+/* A phone on its side */
+@media (max-height: 540px) and (min-width: 640px) and (max-width: 899px) {
+  .week { --pill: 84px; --mini: .6; max-width: none; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 372px; padding-bottom: 14px; }
+  .low { align-content: start; gap: 4px; }
+  .stage { margin-right: 0; }
+  .say { min-height: 52px; }
+  .side { gap: 4px; }
+  .side .act { min-height: 48px; }
+  .soil i { height: 30px; }
+  #nav { left: auto; right: 0; width: 372px; margin: 0; }
+}
+
+/* Laptops: the card on the left, the sentence beside it, more days along the bottom */
+@media (min-width: 900px) {
+  .week { max-width: 1200px; grid-template: "stage side" minmax(320px, 1fr) "strip strip" auto / minmax(0, 1fr) 400px; gap: 22px 56px; padding: 96px 40px 26px; }
+  .low { display: contents; }
+  .stage { grid-area: stage; margin: 0; }
+  .strip { grid-area: strip; margin-left: -14px; }
+  .side { grid-area: side; align-self: center; gap: 22px; padding: 0; }
+  .side .say h2, .asked h2 { font-size: 34px; line-height: 40px; letter-spacing: -.035em; }
+  .side .say p, .asked p { margin-top: 8px; font-size: 19px; line-height: 27px; }
+  .side .act { width: auto; justify-self: start; min-width: 210px; }
+  .side .say, .asked { padding: 0; }
+  .asked { min-height: 182px; }
+  .ask { grid-area: side; position: relative; align-self: center; padding: 0; }
+  .stage-top { left: 34px; right: 26px; top: 28px; }
+  .notnow { right: 26px; top: 28px; }
+  .num { left: 30px; top: 96px; }
+  .jot { justify-items: start; }
+  .extras { justify-content: start; }
+  .near .strip { transform: translateY(14px); }
+}

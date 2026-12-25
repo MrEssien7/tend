@@ -3,14 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#F4F1EA" />
-    <meta name="description" content="Tend: Edima Essien's house plants and when each one needs watering." />
+    <meta name="theme-color" content="#f6e3d3" />
+    <meta name="description" content="Tend shows you which house plant to check, and when." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" href="/node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <title>Tend</title>
   </head>
-  <body>
+  <body data-view="week">
+    <div id="toast" class="toast" role="alert" hidden></div>
     <div id="app"></div>
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
