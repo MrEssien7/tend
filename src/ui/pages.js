@@ -244,23 +244,49 @@ export function settingsPage({ link, fresh, feedUrl, timeZone, email, me }) {
 /* ---------- Signing in ---------- */
 
 // way: 'code' or 'password'. step: 'ask', or 'code' once one is on its way.
-export function signInPage({ step = 'ask', way = 'code', email = '', error = '', digits = 8, again = false, first = false } = {}) {
+// The name, what it's for, and five plants: what somebody sees who has never been here.
+function hello() {
   const row = [['trad', -122, 3], ['spider', -56, 2], ['pothos', 12, 2], ['anthurium', 82, 3], ['snake', 140, 1]];
   const f = 0.5;
   const scene = row.map(([k, x, z]) => `<span class="member" style="left:${x}px;z-index:${z}">${standing(k, STANDS[k].big * f)}</span>`).join('');
+  return `<div class="card portrait"><div class="who"><h1 tabindex="-1">${LOGO}<span class="hide">Tend</span></h1><p>Shows you which plant to check, and when.</p></div><span class="spot" aria-hidden="true">${scene}</span></div>`;
+}
+
+export function signInPage({ step = 'ask', way = 'code', email = '', error = '', digits = 8, again = false, first = false } = {}) {
   const ask = `<form class="body fields" data-signin="${way}" novalidate>
       <label>Email<input name="email" type="email" required autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" value="${esc(email)}" /></label>
       ${way === 'code' ? '' : '<label>Password<input name="password" type="password" required autocomplete="current-password" /></label>'}
       <p class="wrong" role="alert" ${error ? '' : 'hidden'}>${esc(error)}</p>
       <button class="act main press" type="submit">${way === 'code' ? 'Email me a code' : 'Sign in'}</button>
       <button type="button" class="quiet" data-way="${way === 'code' ? 'password' : 'code'}">${way === 'code' ? 'Use a password' : 'Email me a code instead'}</button>
-      <p class="soft small">New here? <a href="/try">Try it with made-up plants</a>. You join with the card that comes with a plant. <a href="#/privacy">What Tend keeps about you</a></p></form>`;
-  const hello = `<div class="body fields hello"><a class="act main press" href="/try">Try it with made-up plants</a>
+      <p class="soft small">New here? <a href="/try">Try it with made-up plants</a>, or <a href="#/join">hear when you can join</a>. <a href="#/privacy">What Tend keeps about you</a></p></form>`;
+  const door = `<div class="body fields hello"><a class="act main press" href="/try">Try it with made-up plants</a>
       <button type="button" class="act press" data-door>I have an account</button>
-      <p class="soft small">Got a plant with a card? Point your phone’s camera at the code on it to join. <a href="#/privacy">What Tend keeps about you</a></p></div>`;
+      <p class="soft small">Got a plant with a card? Point your phone’s camera at the code on it to join.</p>
+      <p class="soft small">No card yet? <a href="#/join">Hear when you can join</a></p>
+      <p class="soft small"><a href="#/privacy">What Tend keeps about you</a></p></div>`;
   return `<div class="page signin" data-page="signin">
-    <div class="card portrait"><div class="who"><h1 tabindex="-1">${LOGO}<span class="hide">Tend</span></h1><p>Shows you which plant to check, and when.</p></div><span class="spot" aria-hidden="true">${scene}</span></div>
-    ${step === 'code' ? `<div class="body fields">${codeForm({ email, digits, error, again, submit: 'Sign in', attr: 'data-signin="enter"' })}</div>` : first ? hello : ask}</div>`;
+    ${hello()}
+    ${step === 'code' ? `<div class="body fields">${codeForm({ email, digits, error, again, submit: 'Sign in', attr: 'data-signin="enter"' })}</div>` : first ? door : ask}</div>`;
+}
+
+// No card, but interested. done: the address that's on the list now.
+export function joinPage({ done } = {}) {
+  return `<div class="page signin" data-page="join">
+    ${hello()}
+    ${
+      done
+        ? `<div class="body fields hello"><h2>You’re on the list</h2>
+      <p>One email goes to ${esc(done)} when you can join. Then your address is deleted.</p>
+      <a class="act main press" href="/try">Try it with made-up plants</a></div>`
+        : `<div class="body fields"><form data-join novalidate>
+      <h2>Hear when you can join</h2>
+      <p>You join with the card that comes with a plant. The first ones are given away in Windsor, Ontario. Leave your email, and Edima writes to you once, when there’s a date.</p>
+      <label>Email<input name="email" type="email" required autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" /></label>
+      <p class="wrong" role="alert" hidden></p>
+      <button class="act main press" type="submit">Tell me</button>
+      <p class="soft small">One email, then your address is deleted. <a href="#/privacy">What Tend keeps about you</a></p></form></div>`
+    }</div>`;
 }
 
 /* ---------- What Tend keeps, and leaving ---------- */
@@ -296,6 +322,7 @@ export function privacyPage() {
         'Delete your account in Settings, and your plants, checks, notes and address are gone at once. Emails already sent stay with Resend until their 30 days are up.',
         'A plant you gave away belongs to somebody else, so it keeps the name on its tag and the days it was checked. If you wrote who grew it, that comes off.',
         'Asked for a code and never used it? That address is deleted after a week.',
+        'Asked to hear when you can join? Tend keeps that address for one email, then deletes it. If you join first, or after eight months without news, it goes too.',
       )}
       ${part('Good to know', 'Tend is for people 16 and older. You can stop the reminders in Settings, or from any reminder.')}
       ${part('Questions', `Anything unclear, or want your name off a tag? Write to ${CONTACT ? `<a href="mailto:${CONTACT}">${CONTACT}</a>` : '<mark>an address Edima still has to pick</mark>'}.`)}

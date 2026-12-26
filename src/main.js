@@ -13,7 +13,7 @@ import { KINDS, lookOf } from './look.js';
 import { qr } from './qr.js';
 import { daysBetween } from './status.js';
 import { Week, calm, itemsOf } from './ui/week.js';
-import { archivedPage, formPage, howPage, leavePage, messagePage, monthPage, plantPage, plantsPage, preview, privacyPage, settingsPage, signInPage } from './ui/pages.js';
+import { archivedPage, formPage, howPage, joinPage, leavePage, messagePage, monthPage, plantPage, plantsPage, preview, privacyPage, settingsPage, signInPage } from './ui/pages.js';
 import { cardOutPage, cardPaper, givePage, kindOf, myTagPage, tagPage, tagPaper, wordsPage } from './ui/tag.js';
 import { esc } from './ui/html.js';
 
@@ -58,9 +58,9 @@ const cardUrl = (token) => `${SITE}/#/c/${token}`; // after the #, so it never e
 const items = () => itemsOf(data, today);
 
 // Anyone may see these, signed in or not: a tag, a card, the way to stop reminders, and what Tend keeps.
-const isOpen = (r) => /^\/(t|c|quiet)\/|^\/(privacy|how)$/.test(r ?? '');
+const isOpen = (r) => /^\/(t|c|quiet)\/|^\/(privacy|how|join)$/.test(r ?? '');
 // While trying Tend out there's no account behind it, so a tag or a card made here would lead nowhere.
-const notHere = (r) => import.meta.env.TRY && /^\/(t|c|quiet)\/|^\/(settings|leave)$|\/(tag|give)\b/.test(r);
+const notHere = (r) => import.meta.env.TRY && /^\/(t|c|quiet)\/|^\/(settings|leave|join)$|\/(tag|give)\b/.test(r);
 const hashRoute = () => location.hash.replace(/^#/, '') || '/';
 
 const week = new Week(document.getElementById('week'), {
@@ -223,6 +223,7 @@ function go() {
     if (week.mode === 'ask') week.close();
     else week.settle();
     if (route === '/privacy') return show(privacyPage(), { again });
+    if (route === '/join') return show(joinPage(), { again });
     if (route === '/how') return show(howPage(), { again });
     if ((m = route.match(/^\/c\/(\w+)$/))) return arrival.open(m[1]);
     if ((m = route.match(/^\/t\/(\w+)$/))) return showTag(m[1], again);
@@ -730,6 +731,20 @@ document.addEventListener('submit', async (e) => {
     if (button.disabled) return;
     button.disabled = true;
     return form.dataset.arrive === 'email' ? arrival.ask(input.email) : arrival.enter(input.code.replace(/\D/g, ''));
+  }
+  if (form.matches('[data-join]')) {
+    if (button.disabled) return;
+    const email = input.email.trim();
+    if (!email) return wrong(form, 'email', 'Type your email address first.');
+    button.disabled = true;
+    try {
+      await api.tellMe(email);
+      if (route === '/join') show(joinPage({ done: email }));
+    } catch (ex) {
+      button.disabled = false;
+      wrong(form, 'email', ex.message);
+    }
+    return;
   }
   if (form.matches('[data-signin]')) {
     if (button.disabled) return;

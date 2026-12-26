@@ -7,6 +7,7 @@ import tag from '../netlify/functions/tag.mjs';
 import card from '../netlify/functions/card.mjs';
 import account from '../netlify/functions/account.mjs';
 import quiet from '../netlify/functions/quiet.mjs';
+import waiting from '../netlify/functions/waiting.mjs';
 import daily from '../netlify/functions/daily.mjs';
 
 const plain = { auth: { persistSession: false, autoRefreshToken: false } };
@@ -303,4 +304,18 @@ test('an address that asked for a code and never used it is deleted after a week
   assert.equal((await run()).cleaned, 1);
   assert.equal(await sb.byEmail('typo@test.invalid'), undefined);
   assert.ok(await sb.byEmail('sam@test.invalid'));
+});
+
+test('hearing when you can join', async () => {
+  fresh();
+  const ask = (email, more) => post(waiting, 'waiting', { email }, more);
+  assert.equal((await ask('Kim@test.invalid')).status, 200);
+  const again = await ask('kim@test.invalid');
+  const known = await ask('sam@test.invalid');
+  assert.deepEqual([again.status, again.listed], [known.status, known.listed], 'an account gets the same answer');
+  assert.equal(mail.length, 0);
+  for (const bad of ['', 'kim', 'a@b.c, d@e.fg', null, { a: 1 }]) assert.equal((await ask(bad)).status, 400);
+  assert.equal((await sb.db.query(`select count(*)::int n from waiting where email = 'kim@test.invalid'`)).rows[0].n, 1);
+  assert.equal((await ask('new@test.invalid', { supabase: { rpc: async () => ({ error: { message: 'down' } }) } })).status, 503);
+  assert.equal((await waiting(new Request('https://tend.test/api/waiting'), {}, deps())).status, 405);
 });

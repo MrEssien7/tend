@@ -4,6 +4,7 @@ body:has(#try) { --safe: env(safe-area-inset-top, 0px); --top: calc(52px + var(-
 #try-word:not(:empty) { position: fixed; z-index: 61; left: 50%; top: calc(54px + env(safe-area-inset-top, 0px)); width: min(100vw - 24px, 420px); transform: translateX(-50%); padding: 20px 24px 10px; border-radius: 30px; background: var(--ink); color: #fff; box-shadow: 0 24px 60px rgba(50, 24, 12, .4); animation: try-drop .5s cubic-bezier(.32, .72, 0, 1); }
 #try-word b { font-size: 20px; letter-spacing: -.02em; }
 #try-word p { margin-top: 4px; color: #ecd9cd; }
+#try-word a { display: grid; place-items: center; min-height: 52px; margin: 14px 0 2px; border-radius: 26px; background: #fff; color: var(--ink); font-weight: 600; text-decoration: none; }
 #try-word button { min-height: 48px; margin-left: -4px; padding: 0 4px; font-weight: 600; color: #fff; text-decoration: underline; text-underline-offset: 4px; }
 #try-word :focus-visible { outline-color: #fff; }
 @keyframes try-drop { from { opacity: 0; transform: translate(-50%, -30px); } }

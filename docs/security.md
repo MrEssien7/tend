@@ -14,7 +14,7 @@ no `VITE_` prefix, so Vite can never bundle it, and Supabase refuses it from a b
 | `checks` | read checks **they wrote**; log on a live plant they own; delete own (undo) while they still own the plant | edit a check; set `owner_id` or `checked_at` |
 | `calendar_tokens` | see own token's dates; rotate via `rotate_calendar_token()` | read hashes; insert or edit |
 | `claim_tokens` | see the state of cards they made; `give_plant()`, `keep_plant()` | read hashes; claim |
-| `transfers`, `tag_words`, `code_sends`, `devices`, `email_sends` | nothing | anything |
+| `transfers`, `tag_words`, `code_sends`, `waiting`, `devices`, `email_sends` | nothing | anything |
 
 Logged out (anon): no table and no function in `public` at all.
 
@@ -74,7 +74,7 @@ called now. A hand-over stays as a date with nobody in it, because "how many pla
 is the one number the event needs. If the second step fails, pressing the button again finishes it.
 
 The hourly job (`sweep()`) deletes addresses that asked for a code and never used it after a week, hashes of addresses
-after a day, browsers not seen for a year, and the list of reminder days after 60 days.
+after a day, addresses waiting to hear when they can join once they have joined or after 240 days, browsers not seen for a year, and the list of reminder days after 60 days.
 
 What the privacy page promises is in `src/ui/pages.js` (`privacyPage`). **If you change what is stored or who sees
 it, change that page and its date in `src/about.js` too.**

@@ -16,6 +16,9 @@ and nobody notices the minutes in between.
    code from a real inbox: Gmail, Outlook and the university's. Try the unsubscribe link. Delete that account.
    Print one tag and one card, and scan them off the paper. Open `/try` signed out.
 
+When there's a date: the people in `waiting` get one email, with Edima's name, what it's about and how to write
+back, at most 60 a day on the free plan. Delete each address once its email is out. The privacy page promises that.
+
 Before the event: mark the account that gives the plants away, `update profiles set kind = 'organization' where id = …`,
 or it stops at 30 codes a day. More than about 90 new people in one day needs a paid Resend plan for that month.
 

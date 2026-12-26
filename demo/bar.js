@@ -97,6 +97,12 @@ globalThis.print = () => {
 
 /* The page a visitor gets at /try. Leaving it brings you back to the front door. */
 document.addEventListener('click', (e) => {
+  if (e.target.closest('a[href="/#/join"]')) {
+    e.preventDefault();
+    document.querySelector('#try button').click();
+    location.hash = '#/join';
+    return;
+  }
   if (!e.target.closest('a[href="/try"]')) return;
   e.preventDefault();
   bar.hidden = true;

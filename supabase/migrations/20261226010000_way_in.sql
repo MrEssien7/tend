@@ -19,6 +19,7 @@
 --   account_for(email)                    is there an account to send a code to?
 --   device_add(user, hash), device_back(hash)       browsers that stay signed in
 --   erase_account(user)                   everything somebody has in Tend, except the sign-in itself
+--   wait_for_opening(email)               somebody without a card wants to hear when they can join
 --   sweep()                               hourly: forgets what has run out, and lists addresses that
 --                                         asked for a code a week ago and never used it
 
@@ -477,6 +478,33 @@ as $$
   order by c.checked_at desc;
 $$;
 
+-- People without a card who asked to be told, once, when they can join. The address itself, because it
+-- has to be written to. Nobody signed in or out can read it.
+create table public.waiting (
+  email text primary key check (email = lower(btrim(email)) and char_length(email) between 6 and 254),
+  asked_at timestamptz not null default now()
+);
+revoke all on public.waiting from anon, authenticated;
+alter table public.waiting enable row level security;
+
+-- False when it's taken in all it can: 300 a day and 5,000 altogether, so nobody can fill the database.
+create function public.wait_for_opening(p_email text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_email text := lower(btrim(p_email));
+begin
+  perform pg_advisory_xact_lock(hashtext('waiting'));
+  if exists (select 1 from public.waiting where email = v_email) then return true; end if;
+  if (select count(*) >= 5000 or count(*) filter (where asked_at > now() - interval '1 day') >= 300 from public.waiting) then return false; end if;
+  insert into public.waiting (email) values (v_email);
+  return true;
+end;
+$$;
+
 -- Everything but the sign-in, which the function deletes right after; the profile, devices and
 -- email_sends go with that. Plants have no cascade from the profile, so if this step were ever
 -- skipped, deleting the sign-in would fail instead of leaving plants behind that nobody owns.
@@ -501,6 +529,7 @@ begin
   update public.transfers set to_owner = null where to_owner = p_user;
   delete from public.plants where owner_id = p_user;
   delete from public.calendar_tokens where owner_id = p_user;
+  delete from public.waiting where email = (select lower(u.email) from auth.users u where u.id = p_user);
   delete from public.code_sends where email_hash = (select encode(extensions.digest(email, 'sha256'), 'hex') from auth.users where id = p_user);
 end;
 $$;
@@ -515,6 +544,9 @@ begin
   delete from public.code_sends s where s.sent_at < now() - interval '1 day';
   delete from public.devices d where d.used_at < now() - interval '1 year';
   delete from public.email_sends e where e.local_date < current_date - 60;
+  -- They joined, or it has been eight months.
+  delete from public.waiting w where w.asked_at < now() - interval '240 days'
+    or exists (select 1 from auth.users u where lower(u.email) = w.email and u.last_sign_in_at is not null);
   return query
     select u.id from auth.users u
     where u.email_confirmed_at is null and u.last_sign_in_at is null
@@ -544,7 +576,9 @@ revoke execute on function public.account_for(text) from public, anon, authentic
 revoke execute on function public.device_add(uuid, text) from public, anon, authenticated;
 revoke execute on function public.device_back(text) from public, anon, authenticated;
 revoke execute on function public.erase_account(uuid) from public, anon, authenticated;
+revoke execute on function public.wait_for_opening(text) from public, anon, authenticated;
 revoke execute on function public.sweep() from public, anon, authenticated;
+grant execute on function public.wait_for_opening(text) to service_role;
 grant execute on function public.emails_today() to service_role;
 grant execute on function public.tag_face(text) to service_role;
 grant execute on function public.card_face(text, uuid) to service_role;

@@ -313,3 +313,12 @@ test('she deletes her account: gone from the database, the tag and this phone', 
 });
 
 test('nothing went wrong on anybody’s screen', () => assert.deepEqual(errors, []));
+
+test('a stranger without a card leaves an address', async () => {
+  const kim = await person('kim');
+  await kim.open('/#/join');
+  await kim.page.locator('[name=email]').fill('kim@test.invalid');
+  await kim.page.locator('[type=submit]').tap();
+  await kim.see('.page h2', 'You’re on the list');
+  assert.equal((await db(`select count(*)::int n from waiting where email = 'kim@test.invalid'`))[0].n, 1);
+});

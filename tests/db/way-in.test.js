@@ -347,3 +347,21 @@ test('the rules about cards that were there before still hold', async () => {
   assert.match(defs, /used_by IS NULL\) OR \(used_at IS NOT NULL/);
   assert.doesNotMatch(defs, /used_at IS NULL\) = \(used_by IS NULL/);
 });
+
+test('hearing when you can join: once per address, closed to everybody else, and gone in time', async () => {
+  const ask = async (email) => (await asService('select wait_for_opening($1) ok', [email])).rows[0].ok;
+  assert.equal(await ask(' Kim@Test.invalid '), true);
+  assert.equal(await ask('kim@test.invalid'), true, 'asking twice is fine');
+  assert.equal(await count(`select count(*) from waiting where email = 'kim@test.invalid'`), 1);
+  await assert.rejects(asMaya(`select wait_for_opening('x@test.invalid')`), DENIED);
+  await assert.rejects(asMaya('select * from waiting'), DENIED);
+
+  await db.query(`insert into waiting (email, asked_at) values ('long@test.invalid', now() - interval '241 days'), ('joined@test.invalid', now())`);
+  await db.query(`insert into auth.users (email, email_confirmed_at, last_sign_in_at) values ('Joined@test.invalid', now(), now())`);
+  await asService('select * from sweep()');
+  assert.deepEqual((await db.query('select email from waiting')).rows, [{ email: 'kim@test.invalid' }]);
+
+  await db.query(`insert into waiting (email) select 'p' || n || '@test.invalid' from generate_series(1, 299) n`);
+  assert.equal(await ask('one-more@test.invalid'), false);
+  assert.equal(await ask('kim@test.invalid'), true, 'somebody already on it still gets a yes');
+});

@@ -419,3 +419,21 @@ flow('an answer taken back isn’t the end of trying', 'new', async (t) => {
   await t.page.waitForTimeout(3500);
   assert.equal(await t.page.locator('#try-word').innerText(), '');
 });
+
+flow('no card: hearing when you can join, from the end of trying', 'new', async (t) => {
+  await t.press('a[href="/try"]');
+  await t.see('.say h2', 'White Champion Anthurium');
+  await t.ask();
+  await t.press('[data-answer=watered]');
+  await t.press('#try-word a');
+  await t.see('.page h2', 'Hear when you can join');
+  await t.press('[type=submit]');
+  await t.see('.wrong', 'Type your email address first');
+  await t.page.locator('[name=email]').fill('kim');
+  await t.press('[type=submit]');
+  await t.see('.wrong', 'doesn’t look right');
+  await t.page.locator('[name=email]').fill('kim@example.com');
+  await t.press('[type=submit]');
+  await t.see('.page h2', 'You’re on the list');
+  await t.see('.page p', 'kim@example.com');
+});

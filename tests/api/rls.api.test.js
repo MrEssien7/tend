@@ -84,7 +84,7 @@ test('admin invites still work with sign-ups disabled (no email sent)', { skip }
 });
 
 test('logged out: every table and function is refused or empty', { skip }, async () => {
-  for (const t of ['profiles', 'plants', 'checks', 'calendar_tokens', 'claim_tokens', 'transfers', 'code_sends', 'devices', 'email_sends']) {
+  for (const t of ['profiles', 'plants', 'checks', 'calendar_tokens', 'claim_tokens', 'transfers', 'code_sends', 'waiting', 'devices', 'email_sends']) {
     const { data, error } = await anon.from(t).select('*');
     assert.ok(error || data.length === 0, `anon read ${t}`);
   }
@@ -185,7 +185,7 @@ test('what only the server may do is refused to everybody else', { skip }, async
     assert.ok((await a.rpc(fn, args)).error, `not your plant any more: ${fn}`);
     assert.ok((await anon.rpc(fn, args)).error, `logged out: ${fn}`);
   }
-  for (const t of ['code_sends', 'devices', 'email_sends']) assert.ok((await b.from(t).select('*')).error, `signed in reads ${t}`);
+  for (const t of ['code_sends', 'waiting', 'devices', 'email_sends']) assert.ok((await b.from(t).select('*')).error, `signed in reads ${t}`);
   assert.equal((await b.from('profiles').select('quiet_key')).data.length, 1, 'only your own stop-these-emails key');
 });
 

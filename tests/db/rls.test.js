@@ -69,7 +69,7 @@ test('signed-in users can call exactly the intended functions', async () => {
 
 test('logged-out requests get nothing and can write nothing', async () => {
   await newPlant();
-  for (const t of ['profiles', 'plants', 'checks', 'calendar_tokens', 'claim_tokens', 'transfers', 'email_sends', 'code_sends', 'devices']) {
+  for (const t of ['profiles', 'plants', 'checks', 'calendar_tokens', 'claim_tokens', 'transfers', 'email_sends', 'code_sends', 'waiting', 'devices']) {
     await assert.rejects(asAnon(`select * from ${t}`), DENIED, `anon select ${t}`);
   }
   await assert.rejects(asAnon(`insert into plants (name, check_interval_days) values ('x', 3)`), DENIED);

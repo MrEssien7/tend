@@ -24,7 +24,7 @@ export function strip({ leave }) {
   seen.observe(week, { attributes: true, attributeFilter: ['data-mode'] });
   function tell() {
     seen.disconnect();
-    word.innerHTML = '<b>That’s all there is to it.</b><p>You feel the soil, and the plant moves to its next day. To use Tend with your own plants, you need the card that comes with one.</p><button type="button">Look around</button>';
+    word.innerHTML = '<b>That’s all there is to it.</b><p>You feel the soil, and the plant moves to its next day. To use Tend with your own plants, you need the card that comes with one.</p><a href="/#/join">Hear when you can join</a><button type="button">Look around</button>';
     word.querySelector('button').addEventListener('click', () => word.replaceChildren());
   }
   return () => {

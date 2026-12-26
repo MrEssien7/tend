@@ -75,6 +75,14 @@ export async function eraseAccount() {
   const r = await call('account/erase', { signedIn: true });
   if (!r.ok) throw new Error('That didn’t work, and part of it may still be there. Press again to finish.');
 }
+// Somebody without a card wants to hear when they can join.
+export async function tellMe(email) {
+  const r = await call('waiting', { body: { email } });
+  if (r.ok && r.listed) return;
+  if (r.error === 'email') throw new Error(NOT_SENT.email);
+  if (r.status === 429) throw new Error('Too many people asked just now. Try again tomorrow.');
+  throw down();
+}
 export async function stopReminders(key) {
   const r = await call(`quiet?key=${encodeURIComponent(key)}`);
   if (r.ok) return true;

@@ -19,6 +19,11 @@ export const codeForCard = async (_token, email) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new Error('That address doesn’t look right.');
   return send(email);
 };
+export async function tellMe(email) {
+  down();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new Error('That address doesn’t look right.');
+  return later(null);
+}
 export const codeToSignIn = send;
 export const takePlant = async (token) => (down(), later(store.take(token)));
 export const stopReminders = async (key) => (store.saveMe({ reminders: false }), later(key !== 'old'));
