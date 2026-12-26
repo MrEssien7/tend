@@ -1,3 +1,4 @@
+import { LOGO } from './logo.js';
 import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/app.css';
@@ -21,7 +22,7 @@ import { esc } from './ui/html.js';
 const app = document.getElementById('app');
 const toast = document.getElementById('toast');
 app.innerHTML = `
-  <a class="brand" href="#/">Tend</a>
+  <a class="brand" href="#/" aria-label="Tend">${LOGO}</a>
   <section id="week" class="week" aria-label="Your week"></section>
   <main id="page"></main>
   <nav id="nav" aria-label="Main">
