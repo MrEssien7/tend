@@ -1,10 +1,12 @@
 // The strip above the demo that switches between situations. Not part of the app.
 import { enter } from './auth.js';
 import { FIRST_CARD, cards, setScene } from './store.js';
+import { strip } from './strip.js';
 import './bar.css';
 
 // [scene, title, what to try, where it starts]
 const SCENES = [
+  ['new', 'You saw a video', 'You typed in the address. Try it from there.', { signedIn: false }, 'none'],
   ['card', 'You’re handed a plant', 'You scanned the card that came with it. No account yet.', { signedIn: false, hash: `#/c/${FIRST_CARD}` }],
   ['tag', 'You scan a pot’s tag', 'What anyone sees. No account needed.', { signedIn: false, hash: '#/t/p7tq4kma' }],
   ['lily', 'A tag with a warning', 'An Easter lily can kill a cat.', { signedIn: false, hash: '#/t/e9wnx3rd' }],
@@ -16,7 +18,7 @@ const SCENES = [
   ['none', 'Your first day', 'No plants yet.'],
   ['out', 'Signed out', 'Type any address. The code shows up here.', { signedIn: false }],
 ];
-let now = 'card';
+let now = 'new';
 const bar = document.createElement('div');
 bar.id = 'demo';
 bar.innerHTML = `<button type="button" data-open aria-expanded="false"></button><button type="button" data-again>Start again</button>
@@ -93,5 +95,20 @@ globalThis.print = () => {
   document.body.append(sheet);
 };
 
+/* The page a visitor gets at /try. Leaving it brings you back to the front door. */
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('a[href="/try"]')) return;
+  e.preventDefault();
+  bar.hidden = true;
+  const done = strip({
+    leave() {
+      done();
+      bar.hidden = false;
+      start('new');
+    },
+  });
+  enter('due');
+}, true);
+
 globalThis.demoStart = start;
-start(new URLSearchParams(location.search).get('scene') ?? 'card');
+start(new URLSearchParams(location.search).get('scene') ?? 'new');

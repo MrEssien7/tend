@@ -1,0 +1,14 @@
+body:has(#try) { --safe: env(safe-area-inset-top, 0px); --top: calc(52px + var(--safe)); }
+#try { position: fixed; z-index: 60; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: center; height: calc(46px + var(--safe)); padding: var(--safe) 6px 0 20px; background: var(--ground); color: var(--mut); font-size: 15.5px; }
+#try button { height: 46px; padding: 0 14px; font-weight: 600; color: var(--ink); }
+#try-word:not(:empty) { position: fixed; z-index: 61; left: 50%; top: calc(54px + env(safe-area-inset-top, 0px)); width: min(100vw - 24px, 420px); transform: translateX(-50%); padding: 20px 24px 10px; border-radius: 30px; background: var(--ink); color: #fff; box-shadow: 0 24px 60px rgba(50, 24, 12, .4); animation: try-drop .5s cubic-bezier(.32, .72, 0, 1); }
+#try-word b { font-size: 20px; letter-spacing: -.02em; }
+#try-word p { margin-top: 4px; color: #ecd9cd; }
+#try-word button { min-height: 48px; margin-left: -4px; padding: 0 4px; font-weight: 600; color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+#try-word :focus-visible { outline-color: #fff; }
+@keyframes try-drop { from { opacity: 0; transform: translate(-50%, -30px); } }
+@media (prefers-reduced-motion: reduce) { #try-word:not(:empty) { animation: none; } }
+@media (min-width: 900px) {
+  body:has(#try) { --top: calc(118px + var(--safe)); }
+  #try { left: 50%; right: auto; transform: translateX(-50%); background: none; }
+}

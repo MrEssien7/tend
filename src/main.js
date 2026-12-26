@@ -59,6 +59,8 @@ const items = () => itemsOf(data, today);
 
 // Anyone may see these, signed in or not: a tag, a card, the way to stop reminders, and what Tend keeps.
 const isOpen = (r) => /^\/(t|c|quiet)\/|^\/(privacy|how)$/.test(r ?? '');
+// While trying Tend out there's no account behind it, so a tag or a card made here would lead nowhere.
+const notHere = (r) => import.meta.env.TRY && /^\/(t|c|quiet)\/|^\/(settings|leave)$|\/(tag|give)\b/.test(r);
 const hashRoute = () => location.hash.replace(/^#/, '') || '/';
 
 const week = new Week(document.getElementById('week'), {
@@ -216,6 +218,7 @@ function go() {
   const again = before === route && page.childElementCount > 0;
   let m;
   clearInterval(watching);
+  if (notHere(route)) return show(messagePage('Not while you’re trying', 'Tags, cards and settings come with your own account.'));
   if (isOpen(route)) {
     if (week.mode === 'ask') week.close();
     else week.settle();
@@ -384,9 +387,12 @@ async function print(kind, plant) {
 
 // The way you signed in last time is the one you're offered first.
 const WAY = 'tend-way';
-let door = { step: 'ask', way: 'code' };
+// Never signed in here? Then you're most likely new, so you're shown around before you're asked for anything.
+let door = { step: 'ask', way: 'code', first: true };
 try {
-  door.way = localStorage.getItem(WAY) === 'password' ? 'password' : 'code';
+  const known = localStorage.getItem(WAY);
+  door.way = known === 'password' ? 'password' : 'code';
+  door.first = !known;
 } catch {}
 let doorTimer = null;
 function showSignIn(changes = {}, again = false) {
@@ -549,6 +555,10 @@ document.addEventListener('click', async (e) => {
     b.disabled = true;
     if (route.startsWith('/c/')) return again ? arrival.ask(arrival.email) : arrival.go('email');
     return again ? askCode(door.email) : showSignIn({ step: 'ask' });
+  }
+  if (on('[data-door]')) {
+    showSignIn({ first: false }, true);
+    return page.querySelector('[name="email"]').focus();
   }
   if ((b = on('[data-way]'))) {
     showSignIn({ way: b.dataset.way, email: page.querySelector('[name="email"]').value }, true);

@@ -37,8 +37,19 @@ async function person(who) {
     page,
     context,
     open: (path) => page.goto(site.url + path),
-    press: (sel) => page.locator(sel).first().tap(),
-    type: (sel, text) => page.locator(sel).first().fill(text),
+    // A browser that never signed in is shown around first, so go through that door on the way to the form.
+    async reach(sel) {
+      const door = page.locator('[data-door]');
+      await page.locator(`${sel}, [data-door]`).first().waitFor();
+      if (await door.count()) await door.tap();
+      return page.locator(sel).first();
+    },
+    async press(sel) {
+      await (await this.reach(sel)).tap();
+    },
+    async type(sel, text) {
+      await (await this.reach(sel)).fill(text);
+    },
     see: (sel, want) => page.locator(sel).filter({ hasText: want }).first().waitFor({ timeout: 9000 }),
     text: () => page.locator('body').innerText(),
     // Safari, after a week without a visit

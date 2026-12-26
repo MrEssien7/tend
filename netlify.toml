@@ -15,6 +15,12 @@
   to = "/index.html"
   status = 200
 
+# The try-out: its own build, with made-up plants and no database.
+[[redirects]]
+  from = "/try"
+  to = "/try/index.html"
+  status = 200
+
 # What a tag shows is for whoever holds the pot, not for search engines.
 [[headers]]
   for = "/t/*"

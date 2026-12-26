@@ -3,8 +3,7 @@
 In this order. The version that is live now keeps working on the changed database (tried), so the database goes first
 and nobody notices the minutes in between.
 
-1. **An address for the privacy page.** Edima picks it. It goes in `CONTACT` in `src/about.js`, and the date in
-   `CHANGED` becomes launch day. The build stops until there is one.
+1. **The privacy page.** The address is in `CONTACT` in `src/about.js`. The date in `CHANGED` becomes launch day.
 2. **Email.** In Resend: verify the domain `mail.edimaessien.dev`, make a key that may only send. In Netlify:
    `RESEND_API_KEY`, marked secret, for Functions. Without it everything else works, but nobody new can join and no
    reminders go out.
@@ -15,7 +14,7 @@ and nobody notices the minutes in between.
 5. **App.** Push `main`. Netlify builds it.
 6. **Look, with two phones.** Make a tag and scan it signed out. Make a card, scan it with the other phone, and type the
    code from a real inbox: Gmail, Outlook and the university's. Try the unsubscribe link. Delete that account.
-   Print one tag and one card, and scan them off the paper.
+   Print one tag and one card, and scan them off the paper. Open `/try` signed out.
 
 Before the event: mark the account that gives the plants away, `update profiles set kind = 'organization' where id = …`,
 or it stops at 30 codes a day. More than about 90 new people in one day needs a paid Resend plan for that month.

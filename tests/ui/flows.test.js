@@ -357,6 +357,7 @@ flow('its tag: the words are suggested, and both sides go to the printer', 'give
 });
 
 flow('signing in with a code, and a wrong one first', 'out', async (t) => {
+  await t.press('[data-door]');
   await t.see('.page h1', 'Tend');
   await t.press('[type=submit]');
   await t.see('.wrong', 'Type your email address first.');
@@ -391,4 +392,30 @@ flow('moving on from a card before your plants have loaded still gets you there'
   await t.see('.tag h1', 'Golden pothos');
   await t.page.evaluate(() => demoStart('due'));
   await t.page.waitForFunction(() => document.body.dataset.view === 'week' && document.querySelector('.say h2')?.textContent);
+});
+
+flow('from a video: the front door, trying it, and back', 'new', async (t) => {
+  await t.press('a[href="/try"]');
+  await t.see('#try', 'Nothing is saved');
+  await t.see('.say h2', 'White Champion Anthurium');
+  await t.ask();
+  await t.press('[data-answer=watered]');
+  await t.see('#try-word', 'That’s all there is to it');
+  await t.press('#try-word button');
+  assert.equal(await t.page.locator('#try-word').isVisible(), false);
+  await t.press('#try button');
+  await t.see('.hello', 'I have an account');
+  assert.equal(await t.page.locator('#try').count(), 0);
+});
+
+flow('an answer taken back isn’t the end of trying', 'new', async (t) => {
+  await t.press('a[href="/try"]');
+  await t.see('.say h2', 'White Champion Anthurium');
+  await t.ask();
+  await t.press('[data-answer=watered]');
+  await t.see('.asked h2', 'Watered.');
+  await t.press('[data-r=takeback]');
+  await t.see('.asked h2', 'How does it feel?');
+  await t.page.waitForTimeout(3500);
+  assert.equal(await t.page.locator('#try-word').innerText(), '');
 });

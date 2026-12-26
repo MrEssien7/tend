@@ -25,6 +25,8 @@ const leaks = [];
 for await (const f of files('dist')) {
   const text = await readFile(f, 'latin1');
   if (secret && text.includes(secret)) leaks.push(`${f}: contains SUPABASE_SECRET_KEY`);
+  // The page anyone can play with has no business knowing where the database is.
+  if (/dist\/try\//.test(f) && /supabase\.co|sb_publishable_/.test(text)) leaks.push(`${f}: the try-out can reach the database`);
   for (const re of patterns) if (re.test(text)) leaks.push(`${f}: matches ${re}`);
   // Legacy keys are JWTs; decode any in the bundle and check their role.
   for (const jwt of text.match(/eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g) ?? []) {

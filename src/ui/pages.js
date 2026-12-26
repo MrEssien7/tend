@@ -1,4 +1,5 @@
 // Every screen other than the week, as HTML strings. main.js shows them and handles what you press.
+import { LOGO } from '../logo.js';
 import { daysBetween, plantStatus, suggestInterval } from '../status.js';
 import { KINDS, lookOf } from '../look.js';
 import { dueText, every, fullDay, historyText, monthDay, monthName, nextLabel, onDay, plural, weekday } from '../words.js';
@@ -243,7 +244,7 @@ export function settingsPage({ link, fresh, feedUrl, timeZone, email, me }) {
 /* ---------- Signing in ---------- */
 
 // way: 'code' or 'password'. step: 'ask', or 'code' once one is on its way.
-export function signInPage({ step = 'ask', way = 'code', email = '', error = '', digits = 8, again = false } = {}) {
+export function signInPage({ step = 'ask', way = 'code', email = '', error = '', digits = 8, again = false, first = false } = {}) {
   const row = [['trad', -122, 3], ['spider', -56, 2], ['pothos', 12, 2], ['anthurium', 82, 3], ['snake', 140, 1]];
   const f = 0.5;
   const scene = row.map(([k, x, z]) => `<span class="member" style="left:${x}px;z-index:${z}">${standing(k, STANDS[k].big * f)}</span>`).join('');
@@ -253,10 +254,13 @@ export function signInPage({ step = 'ask', way = 'code', email = '', error = '',
       <p class="wrong" role="alert" ${error ? '' : 'hidden'}>${esc(error)}</p>
       <button class="act main press" type="submit">${way === 'code' ? 'Email me a code' : 'Sign in'}</button>
       <button type="button" class="quiet" data-way="${way === 'code' ? 'password' : 'code'}">${way === 'code' ? 'Use a password' : 'Email me a code instead'}</button>
-      <p class="soft small">New here? You join with the card that comes with a plant. Point your phone’s camera at the code on it. <a href="#/privacy">What Tend keeps about you</a></p></form>`;
+      <p class="soft small">New here? <a href="/try">Try it with made-up plants</a>. You join with the card that comes with a plant. <a href="#/privacy">What Tend keeps about you</a></p></form>`;
+  const hello = `<div class="body fields hello"><a class="act main press" href="/try">Try it with made-up plants</a>
+      <button type="button" class="act press" data-door>I have an account</button>
+      <p class="soft small">Got a plant with a card? Point your phone’s camera at the code on it to join. <a href="#/privacy">What Tend keeps about you</a></p></div>`;
   return `<div class="page signin" data-page="signin">
-    <div class="card portrait"><div class="who"><h1 tabindex="-1">Tend</h1><p>Shows you which plant to check, and when.</p></div><span class="spot" aria-hidden="true">${scene}</span></div>
-    ${step === 'code' ? `<div class="body fields">${codeForm({ email, digits, error, again, submit: 'Sign in', attr: 'data-signin="enter"' })}</div>` : ask}</div>`;
+    <div class="card portrait"><div class="who"><h1 tabindex="-1">${LOGO}<span class="hide">Tend</span></h1><p>Shows you which plant to check, and when.</p></div><span class="spot" aria-hidden="true">${scene}</span></div>
+    ${step === 'code' ? `<div class="body fields">${codeForm({ email, digits, error, again, submit: 'Sign in', attr: 'data-signin="enter"' })}</div>` : first ? hello : ask}</div>`;
 }
 
 /* ---------- What Tend keeps, and leaving ---------- */
@@ -284,6 +288,7 @@ export function privacyPage() {
       ${part(
         'Where it is',
         'The database is in Canada and runs on Supabase. The website runs on Netlify. Emails go out through Resend, which keeps a copy of each for 30 days in the United States. These companies also keep technical logs for a while, and those can include your internet address.',
+        'You can try Tend without an account. Those plants are made up, and what you do with them stays on your screen and is gone when you close it.',
         'In your browser, Tend keeps what signs you in, and whether you like to use a code or a password. While you wait for a code, it also keeps the address you typed, until you close the tab. Nothing follows you to other sites.',
       )}
       ${part(

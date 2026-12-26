@@ -224,6 +224,11 @@ button.cell:not(.today):not(.has):hover { background: var(--chip); }
 .link input { width: 100%; margin-top: 8px; min-height: 50px; padding: 0 16px; border: 1.5px solid var(--edge); border-radius: 22px; background: #fff; font: inherit; color: var(--ink); text-overflow: ellipsis; }
 .signin .portrait { height: clamp(250px, 42dvh, 400px); }
 .signin .who { position: absolute; z-index: 2; left: 26px; right: 26px; top: 22px; }
+.signin h1 { margin-bottom: 10px; }
+.signin h1 svg { display: block; height: 46px; width: auto; }
+.signin .hello { display: grid; gap: 10px; }
+.signin .hello > * { margin-top: 0; }
+.signin .hello .soft { margin-top: 8px; color: var(--mut); }
 .signin .who p { max-width: 15em; margin-top: 2px; color: var(--mut); }
 .signin .portrait .spot { left: 50%; bottom: 28px; }
 .message .card { margin-top: 12vh; padding: 28px 26px; }
