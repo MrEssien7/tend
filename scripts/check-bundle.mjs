@@ -1,7 +1,14 @@
 // Fails the build if anything secret ended up in dist/: any Supabase secret key (sb_secret_…),
 // a legacy service_role JWT, or the exact value of SUPABASE_SECRET_KEY when it's set locally.
+// Also if the privacy page has nobody to write to.
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { CONTACT } from '../src/about.js';
+
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(CONTACT)) {
+  console.error('The privacy page has no address to write to. Put one in CONTACT in src/about.js, then build again.');
+  process.exit(1);
+}
 
 const secret = process.env.SUPABASE_SECRET_KEY;
 const patterns = [/sb_secret_[A-Za-z0-9_-]+/, /"role"\s*:\s*"service_role"/];

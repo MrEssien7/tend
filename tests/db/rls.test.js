@@ -62,14 +62,14 @@ test('signed-in users can call exactly the intended functions', async () => {
     select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')
     order by 1`);
-  assert.deepEqual(rows.map((r) => r.proname), ['create_claim_token', 'mark_sold', 'previous_checks', 'previous_checks_mine', 'rotate_calendar_token']);
+  assert.deepEqual(rows.map((r) => r.proname), ['create_claim_token', 'give_plant', 'keep_plant', 'make_tag', 'mark_sold', 'previous_checks', 'previous_checks_mine', 'rotate_calendar_token']);
 });
 
 /* ---------- Logged out ---------- */
 
 test('logged-out requests get nothing and can write nothing', async () => {
   await newPlant();
-  for (const t of ['profiles', 'plants', 'checks', 'calendar_tokens', 'claim_tokens', 'transfers']) {
+  for (const t of ['profiles', 'plants', 'checks', 'calendar_tokens', 'claim_tokens', 'transfers', 'email_sends', 'code_sends', 'devices']) {
     await assert.rejects(asAnon(`select * from ${t}`), DENIED, `anon select ${t}`);
   }
   await assert.rejects(asAnon(`insert into plants (name, check_interval_days) values ('x', 3)`), DENIED);
@@ -226,7 +226,7 @@ test('a claimed token cannot be reused', async () => {
   await asMe('select mark_sold($1)', [id]);
   assert.equal((await claim(token)).rows[0].id, id);
   await assert.rejects(claim(token, other), /token already used/);
-  await assert.rejects(claim(token, buyer), /token already used/);
+  assert.equal((await claim(token)).rows[0].id, id, 'the same person pressing twice just gets their plant');
   const { rows } = await db.query('select owner_id from plants where id = $1', [id]);
   assert.equal(rows[0].owner_id, buyer);
 });
@@ -373,7 +373,7 @@ test('daily_digest_candidates: service role only; plants, timezone and email, ne
   const mine = rows.find((r) => r.owner_id === me);
   assert.equal(mine.email, 'owner@test.invalid');
   assert.ok(mine.plants.length > 0);
-  assert.ok(mine.plants.every((p) => Object.keys(p).sort().join() === 'check_interval_days,id,last_checked_at,name'));
+  assert.ok(mine.plants.every((p) => Object.keys(p).sort().join() === 'check_interval_days,id,last_checked_at,name,since'));
   assert.ok(!JSON.stringify(rows).includes('private note'));
   await assert.rejects(asMe('select daily_digest_candidates()'), DENIED);
   await assert.rejects(asAnon('select daily_digest_candidates()'), DENIED);

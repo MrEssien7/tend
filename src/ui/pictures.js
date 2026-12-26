@@ -46,7 +46,7 @@ export function figure(kind, s, { shade = true, block = true, size = s > 0.52 ? 
 // A plant standing on the floor of its parent at a given size, for shelves, pills and calendar days.
 export const standing = (kind, s, opts) => `<span class="fig" style="bottom:${px(lift(kind, s))}">${figure(kind, s, opts)}</span>`;
 
-export const emptyPot = (s) => `<span class="fig"><i class="shade" style="${box([244, 40, -122, -19], s)}"></i><img alt="" src="${file('empty')}" style="${box(sizes.empty, s)}" draggable="false" /></span>`;
+export const emptyPot = (s, shade = true) => `<span class="fig">${shade ? `<i class="shade" style="${box([244, 40, -122, -19], s)}"></i>` : ''}<img alt="" src="${file('empty')}" style="${box(sizes.empty, s)}" draggable="false" /></span>`;
 
 // The same plant with its pot cut open, at size z, and what you feel its soil with: a finger in to the first
 // joint, or for `deep` plants a wooden stick all the way down.

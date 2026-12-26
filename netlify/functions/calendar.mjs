@@ -1,7 +1,7 @@
 // GET /calendar/<token>.ics: the owner's private calendar feed. Uses the secret key server-side; the
 // token is looked up by its SHA-256 hash inside calendar_feed(). Unknown and revoked tokens get the
 // same 404.
-import { createClient } from '@supabase/supabase-js';
+import { admin } from '../shared.mjs';
 import { buildCalendar, validTimeZone } from '../../src/calendar.js';
 
 export const config = { path: '/calendar/:file' };
@@ -14,10 +14,7 @@ export default async function handler(req, context, deps = {}) {
   const m = /^([0-9a-f]{64})\.ics$/.exec(file ?? '');
   if (!m) return notFound();
 
-  const supabase =
-    deps.supabase ??
-    createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data, error } = await supabase.rpc('calendar_feed', { p_token: m[1] });
+  const { data, error } = await admin(deps).rpc('calendar_feed', { p_token: m[1] });
   if (error) {
     console.error('calendar_feed failed:', error.message);
     return new Response('Calendar unavailable', { status: 503, headers: { 'cache-control': 'no-store', 'retry-after': '3600' } });

@@ -9,3 +9,4 @@ screenshots/
 tend-build-prompt.md
 .env.local
 dist-demo/
+dist-e2e/

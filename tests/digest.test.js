@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { duePlants, inSendWindow, localHour, renderDigest } from '../src/digest.js';
+import { WRITE_AFTER, duePlants, inSendWindow, localHour, renderDigest, worthWriting } from '../src/digest.js';
 import handler from '../netlify/functions/daily.mjs';
 
 const TZ = 'America/New_York';
@@ -38,11 +38,18 @@ test('email lists each due plant with a link to its check screen, names escaped'
 
 /* ---------- Scheduled function with fakes ---------- */
 
-function fakeDb(owners) {
+function fakeDb(owners, already = 0) {
   const sends = new Set();
   return {
     sends,
-    rpc: async (name) => (assert.equal(name, 'daily_digest_candidates'), { data: owners, error: null }),
+    rpc: async (name) => ({
+      data: {
+        daily_digest_candidates: owners.map((o) => ({ ...o, last_sent: [...sends].filter((k) => k.startsWith(`${o.owner_id}|`)).map((k) => k.split('|')[1]).sort().at(-1) ?? null })),
+        emails_today: already,
+        sweep: [],
+      }[name],
+      error: null,
+    }),
     from: (table) => {
       assert.equal(table, 'email_sends');
       return {
@@ -57,7 +64,7 @@ function fakeDb(owners) {
     },
   };
 }
-const owner = { owner_id: 'o1', email: 'me@test.invalid', timezone: TZ, plants: [p('a', 'Monstera', 3, null)] };
+const owner = { owner_id: 'o1', email: 'me@test.invalid', timezone: TZ, plants: [{ ...p('a', 'Monstera', 3, null), since: '2026-10-09T15:00:00Z' }] };
 const run = (db, now, fetchImpl, resendKey = 'rk') =>
   handler(new Request('https://x.test/'), {}, { supabase: db, now: at(now), resendKey, appUrl: 'https://plants.edimaessien.dev', fetch: fetchImpl }).then((r) => r.json());
 
@@ -73,7 +80,42 @@ test('sends once in the window, never twice the same day', async () => {
   assert.equal(sent[0].auth, 'Bearer rk');
   assert.equal(sent[0].body.from, 'Tend <tend@mail.edimaessien.dev>');
   assert.deepEqual(sent[0].body.to, ['me@test.invalid']);
-  assert.equal((await run(db, '2026-10-11T12:00:00Z', fetchOk)).sent, 1, 'next day sends again');
+  assert.equal((await run(db, '2026-10-11T12:00:00Z', fetchOk)).sent, 0, 'and not again the next day');
+});
+
+test('somebody who stops answering gets five emails, then silence until they check', async () => {
+  const last = '2026-10-01T15:00:00Z';
+  const db = fakeDb([{ ...owner, plants: [p('a', 'Monstera', 7, last)] }]);
+  const sent = [];
+  for (let d = 0; d < 90; d++) {
+    const day = new Date(Date.parse('2026-10-02T13:00:00Z') + d * 86400000);
+    await run(db, day.toISOString(), async (_u, init) => (sent.push([Math.round((day - Date.parse('2026-10-08T13:00:00Z')) / 86400000), JSON.parse(init.body)]), new Response('{}')));
+  }
+  assert.deepEqual(sent.map(([d]) => d), WRITE_AFTER);
+  assert.ok(sent.slice(0, -1).every(([, m]) => !/won’t write/.test(m.text)));
+  assert.match(sent.at(-1)[1].text, /Tend won’t write about Monstera again until you check it\./);
+});
+
+test('a new plant going on the wait list doesn’t restart the others; a missed morning is made up', () => {
+  const now = at('2026-10-20T13:00:00Z');
+  const names = (plants, lastSent) => worthWriting(plants, TZ, now, lastSent).map((e) => e.name);
+  const old = p('o', 'Forgotten', 7, '2026-08-01T15:00:00Z');
+  const fresh = p('f', 'Fresh', 7, '2026-10-13T15:00:00Z');
+  const missed = p('m', 'Missed', 7, '2026-10-12T15:00:00Z'); // due yesterday, when no email went out
+  assert.deepEqual(names([old], '2026-09-02'), [], 'its last email has gone');
+  assert.deepEqual(names([old, fresh], '2026-09-02'), ['Fresh'], 'and it stays out of the next one');
+  assert.deepEqual(names([missed], '2026-10-18'), ['Missed']);
+  assert.deepEqual(names([missed], '2026-10-19'), []);
+  assert.deepEqual(names([old], null), ['Forgotten'], 'never written to: once');
+  assert.deepEqual(names([{ ...p('n', 'New', 7, null), since: '2026-10-20T12:00:00Z' }], null), [], 'added this morning: they’re in the app');
+  assert.deepEqual(names([{ ...p('n', 'New', 7, null), since: '2026-10-19T12:00:00Z' }], null), ['New']);
+});
+
+test('people signing in keep their share of the day’s emails', async () => {
+  const many = Array.from({ length: 5 }, (_, i) => ({ ...owner, owner_id: `o${i}`, email: `o${i}@test.invalid` }));
+  const db = fakeDb(many, 57);
+  const r = await run(db, '2026-10-10T12:00:00Z', async () => new Response('{}'));
+  assert.deepEqual([r.sent, r.waiting], [3, 2]);
 });
 
 test('nothing due: no email', async () => {

@@ -27,7 +27,19 @@ it; the month, the shelves and a plant's own page repeat the pattern.
    nobody has said what a plant is, the question adds the one warning that could save it.
 10. **The second half of a double press never counts.** Nothing new takes a press in its first half second.
 
+11. **A tag is the plant's own words.** It looks the same on a pot, on paper and on a phone: name, water, light, pets,
+    who grew it. If a plant can kill a cat or a dog, that line comes first, on both sides of the paper and on the card.
+    Anything called a lily gets it, however it's spelled, unless it's a kind we know is harmless. A kind without a
+    drawing gets an empty pot, never another plant's leaves.
+12. **Nothing covers a code somebody has to scan.** On that page the panel sits below it, not on top.
+13. **Someone holding a plant sees the plant before they see a form.** First what it is and when to feel its soil, then
+    one button, then an address, then the code.
+14. **Ask twice before something that can't be undone,** on the same button, in words that say what goes.
+
 ## Where the plant advice comes from
+
+What a tag says about each kind of plant is in `src/care.js`, every line with its source next to it. The table below is
+for the rest of the app.
 
 Checked on December 25, 2026. If you change a sentence about water, check it against these first.
 

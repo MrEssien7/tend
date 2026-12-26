@@ -90,7 +90,60 @@ export async function deleteCheck(checkId) {
   fail(error);
 }
 
+/* ---------- Tags and cards ---------- */
+
+// The words other people may read about a plant, and its kind. Everything else in it stays private.
+export async function setWords(plantId, { public_name, grower, species }) {
+  const { data, error } = await supabase
+    .from('plants')
+    .update({ public_name: String(public_name).trim(), grower: String(grower ?? '').trim() || null, species: species || null })
+    .eq('id', plantId)
+    .select()
+    .single();
+  fail(error);
+  return data;
+}
+
+// The permanent code on the plant's tag. Asking again gives the same one.
+export async function makeTag(plantId) {
+  const { data, error } = await supabase.rpc('make_tag', { p_plant: plantId });
+  fail(error);
+  return data;
+}
+
+// A card that works now, once, for 90 days. Its token is shown only here; the database keeps a hash.
+export async function givePlant(plantId, { public_name, grower }) {
+  const { data, error } = await supabase.rpc('give_plant', { p_plant: plantId, p_name: public_name, p_grower: grower || null });
+  fail(error);
+  return data; // { token, expires_at }
+}
+
+export async function keepPlant(plantId) {
+  const { error } = await supabase.rpc('keep_plant', { p_plant: plantId });
+  fail(error);
+}
+
+// The newest card made for a plant: { expires_at, used_at, revoked_at }, or null.
+export async function newestCard(plantId) {
+  const { data, error } = await supabase.from('claim_tokens').select('expires_at, used_at, revoked_at').eq('plant_id', plantId).order('created_at', { ascending: false }).limit(1);
+  fail(error);
+  return data[0] ?? null;
+}
+
 /* ---------- Settings ---------- */
+
+export async function getMe() {
+  const { data, error } = await supabase.from('profiles').select('id, reminders').single();
+  fail(error);
+  return data;
+}
+
+// Whether reminders come by email.
+export async function saveMe(changes) {
+  const { id } = await getMe();
+  const { error } = await supabase.from('profiles').update(changes).eq('id', id);
+  fail(error);
+}
 
 // Keeps the profile's timezone in step with the browser, so the calendar feed (computed on a UTC
 // server) uses the same calendar days as the app.

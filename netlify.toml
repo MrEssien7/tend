@@ -3,3 +3,20 @@
 [build]
   command = "npm run build"
   publish = "dist"
+
+# A printed tag says /t/<code>. The app takes it from there.
+[[redirects]]
+  from = "/t/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/privacy"
+  to = "/index.html"
+  status = 200
+
+# What a tag shows is for whoever holds the pot, not for search engines.
+[[headers]]
+  for = "/t/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"

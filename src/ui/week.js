@@ -75,6 +75,7 @@ export class Week {
     this.sel = null;
     this.mode = 'idle'; // idle, ask, after, trip
     this.said = null;
+    this.news = null; // a sentence about a plant that just arrived, until you do something
     this.last = null; // what Undo would take back
     this.run = 0; // a new number cancels whatever was still playing
     this.standing = new Map();
@@ -112,7 +113,7 @@ export class Week {
   // Somebody else signed in, or nobody.
   reset() {
     this.run++;
-    Object.assign(this, { items: [], loaded: false, error: null, day: 0, n: 0, sel: null, mode: 'idle', said: null, last: null, first: true });
+    Object.assign(this, { items: [], loaded: false, error: null, day: 0, n: 0, sel: null, mode: 'idle', said: null, news: null, last: null, first: true });
     for (const list of [this.standing, this.minis]) {
       list.forEach((el) => el.remove());
       list.clear();
@@ -157,6 +158,7 @@ export class Week {
   /* ---------- Moving about ---------- */
 
   goDay(day, ms = 560) {
+    this.news = null;
     day = clamp(0, day, this.n - 1);
     this.came = Math.sign(day - this.day) || 1;
     this.stretch(this.day, day, ms);
@@ -164,6 +166,17 @@ export class Week {
     this.sel = null;
     this.paint();
     this.toDay(day);
+  }
+
+  // A plant came home with its card. The week goes to the day it stands on and says what happens next.
+  welcome(id) {
+    const it = this.items.find((i) => i.id === id);
+    if (!it) return;
+    this.goDay(Math.min(it.day, this.n - 1), 900);
+    this.sel = id;
+    this.news = { id, text: it.day ? `It’s yours. It waits here until ${onDay(addDays(this.today, it.day), this.today).replace(/^on /, '')}, when you feel its soil.` : 'It’s yours. Feel its soil to start.' };
+    this.paint();
+    this.r.head.focus({ preventScroll: true });
   }
 
   toDay(day, how = calm() ? 'auto' : 'smooth') {
@@ -213,6 +226,7 @@ export class Week {
     if (!it) return false;
     if (this.mode === 'after' || (this.mode === 'ask' && this.sel === id)) return true;
     this.run++;
+    this.news = null;
     this.said = null;
     if (this.day !== it.day && it.day < this.n) {
       this.came = 1;
@@ -249,7 +263,7 @@ export class Week {
 
   async answer(result) {
     const it = this.cur();
-    if (this.mode !== 'ask' || !it || Date.now() - this.openedAt < TWICE) return;
+    if (this.mode !== 'ask' || !it) return;
     const run = ++this.run;
     const dry = result === 'watered';
     const from = this.day;
@@ -399,6 +413,13 @@ export class Week {
     act.addEventListener('click', () => {
       if (Date.now() - (this.actAt ?? 0) > TWICE) this.doing?.();
     });
+    // The question slides in under the finger that asked for it, so nothing in it takes the rest of that press.
+    const early = (e) => {
+      if (this.mode !== 'ask' || Date.now() - this.openedAt >= TWICE) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    ask.addEventListener('click', early, true);
     ask.addEventListener('click', (e) => {
       const b = e.target.closest('[data-answer]');
       if (b) this.answer(b.dataset.answer);
@@ -808,7 +829,8 @@ export class Week {
       doing = [this.away ? 'Add a plant' : 'Add your first plant', () => this.on.add(), true];
     } else if (cur) {
       title = cur.plant.name;
-      if (n > 1 && !this.sel) text = today ? `${n} plants today. Tap one, or start with this.` : `${n} plants on this day.`;
+      if (this.news?.id === cur.id) text = this.news.text;
+      else if (n > 1 && !this.sel) text = today ? `${n} plants today. Tap one, or start with this.` : `${n} plants on this day.`;
       else if (today) text = dueText(cur.plant, cur.status, cur.mine, this.today, cur.before);
       else text = `${cur.plant.room ? `${cur.plant.room}, ${every(cur.plant.check_interval_days)}` : `Checked ${every(cur.plant.check_interval_days)}`}.`;
       doing = [today ? 'Check the soil' : 'Check it now', () => this.on.ask(cur.id), today];

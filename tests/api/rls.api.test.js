@@ -84,7 +84,7 @@ test('admin invites still work with sign-ups disabled (no email sent)', { skip }
 });
 
 test('logged out: every table and function is refused or empty', { skip }, async () => {
-  for (const t of ['profiles', 'plants', 'checks', 'calendar_tokens', 'claim_tokens', 'transfers']) {
+  for (const t of ['profiles', 'plants', 'checks', 'calendar_tokens', 'claim_tokens', 'transfers', 'code_sends', 'devices', 'email_sends']) {
     const { data, error } = await anon.from(t).select('*');
     assert.ok(error || data.length === 0, `anon read ${t}`);
   }
@@ -159,4 +159,100 @@ test('transfer: inactive token refused, claim works once, new owner sees no note
   assert.ok(!everything.includes('a-private-note') && !everything.includes('a-check-note'), 'previous notes leaked');
 
   assert.deepEqual((await a.from('plants').select('id').eq('id', plantId)).data, [], 'old owner locked out');
+});
+
+/* ---------- Tags, cards, codes and leaving ---------- */
+
+test('what only the server may do is refused to everybody else', { skip }, async () => {
+  const calls = {
+    tag_face: { p_code: 'abcdefgh' },
+    card_face: { p_token: '0'.repeat(32) },
+    claim_plant: { p_token: '0'.repeat(32), p_new_owner: bId },
+    code_slot: { p_email: email('b') },
+    code_slot_free: { p_email: email('b') },
+    account_for: { p_email: email('a') },
+    device_add: { p_user: bId, p_hash: 'x' },
+    device_back: { p_hash: 'x' },
+    erase_account: { p_user: aId },
+    unused_invites: {},
+    daily_digest_candidates: {},
+  };
+  for (const [fn, args] of Object.entries(calls)) {
+    assert.ok((await b.rpc(fn, args)).error, `signed in: ${fn}`);
+    assert.ok((await anon.rpc(fn, args)).error, `logged out: ${fn}`);
+  }
+  for (const [fn, args] of Object.entries({ make_tag: { p_plant: plantId }, give_plant: { p_plant: plantId, p_name: 'x' }, keep_plant: { p_plant: plantId } })) {
+    assert.ok((await a.rpc(fn, args)).error, `not your plant any more: ${fn}`);
+    assert.ok((await anon.rpc(fn, args)).error, `logged out: ${fn}`);
+  }
+  for (const t of ['code_sends', 'devices', 'email_sends']) assert.ok((await b.from(t).select('*')).error, `signed in reads ${t}`);
+  assert.equal((await b.from('profiles').select('quiet_key')).data.length, 1, 'only your own stop-these-emails key');
+});
+
+test('a tag shows the public words and nothing else; a card moves the plant once', { skip }, async () => {
+  const { data: plant } = await b.from('plants').insert({ name: 'b-private-name', species: 'Pothos', room: 'b-room', notes: 'b-note', check_interval_days: 7 }).select().single();
+  made.plants.push(plant.id);
+  const code = (await b.rpc('make_tag', { p_plant: plant.id })).data;
+  assert.match(code, /^[a-hjkmnp-z2-9]{8}$/);
+  assert.equal((await b.rpc('make_tag', { p_plant: plant.id })).data, code, 'a printed tag keeps working');
+  const { token: card } = (await b.rpc('give_plant', { p_plant: plant.id, p_name: 'Golden pothos', p_grower: 'B' })).data;
+  const tag = (await admin.rpc('tag_face', { p_code: code })).data;
+  assert.deepEqual(tag, { name: 'Golden pothos', grower: 'B', species: 'Pothos' });
+  const face = (await admin.rpc('card_face', { p_token: card })).data;
+  assert.equal(face.state, 'ready');
+  assert.doesNotMatch(JSON.stringify([tag, face]), /private|b-room|b-note/);
+
+  assert.equal((await admin.rpc('claim_plant', { p_token: card, p_new_owner: aId })).data, plant.id);
+  assert.equal((await admin.rpc('claim_plant', { p_token: card, p_new_owner: aId })).data, plant.id, 'pressing twice');
+  assert.match((await admin.rpc('claim_plant', { p_token: card, p_new_owner: bId })).error.message, /already used/);
+  const mine = (await a.from('plants').select('name, notes, room').eq('id', plant.id).single()).data;
+  assert.deepEqual(mine, { name: 'Golden pothos', notes: '', room: '' });
+});
+
+// What netlify/functions/card.mjs and account.mjs rely on, read in the source of supabase/auth and
+// tried here for real. No email goes out: generateLink only returns the code.
+test('codes: an invite makes an account, a sign-in code never does, and both are 8 numbers', { skip }, async () => {
+  const stranger = await admin.auth.admin.generateLink({ type: 'recovery', email: email('stranger') });
+  assert.ok(stranger.error, 'no code for an address without an account');
+  assert.equal((await admin.rpc('account_for', { p_email: email('stranger') })).data, null, 'and no account made');
+
+  const invite = await admin.auth.admin.generateLink({ type: 'invite', email: email('new') });
+  assert.equal(invite.error, null);
+  made.users.push(invite.data.user.id);
+  assert.match(invite.data.properties.email_otp, /^\d{8}$/);
+  const phone = createClient(URL_, ANON, opts);
+  assert.ok((await phone.auth.verifyOtp({ email: email('new'), token: '00000000', type: 'email' })).error);
+  const first = await phone.auth.verifyOtp({ email: email('new'), token: invite.data.properties.email_otp, type: 'email' });
+  assert.equal(first.error, null, 'a new person signs in with the code');
+  assert.equal(first.data.user.id, invite.data.user.id);
+
+  assert.equal((await admin.auth.admin.generateLink({ type: 'invite', email: email('new') })).error?.code, 'email_exists');
+  const again = await admin.auth.admin.generateLink({ type: 'recovery', email: email('new') });
+  assert.equal(again.error, null);
+  const laptop = createClient(URL_, ANON, opts);
+  const second = await laptop.auth.verifyOtp({ email: email('new'), token: again.data.properties.email_otp, type: 'email' });
+  assert.equal(second.error, null, 'and so does somebody who has an account');
+
+  const back = await admin.auth.admin.generateLink({ type: 'recovery', email: email('new') });
+  const forgotten = createClient(URL_, ANON, opts);
+  const third = await forgotten.auth.verifyOtp({ token_hash: back.data.properties.hashed_token, type: 'email' });
+  assert.equal(third.error, null, 'a remembered browser comes back');
+});
+
+test('leaving: everything is gone, and the plant given away keeps only its days', { skip }, async () => {
+  const [c, cId] = await signedIn('c');
+  const { data: kept } = await c.from('plants').insert({ name: 'c-private-name', notes: 'c-note', check_interval_days: 7 }).select().single();
+  const { data: given } = await c.from('plants').insert({ name: 'c-gave-this', check_interval_days: 7 }).select().single();
+  made.plants.push(kept.id, given.id);
+  for (const p of [kept, given]) assert.equal((await c.from('checks').insert({ plant_id: p.id, result: 'watered', note: 'c-check-note' })).error, null);
+  const { token: card } = (await c.rpc('give_plant', { p_plant: given.id, p_name: 'Snake plant', p_grower: 'C' })).data;
+  assert.equal((await admin.rpc('claim_plant', { p_token: card, p_new_owner: aId })).error, null);
+
+  assert.equal((await admin.rpc('erase_account', { p_user: cId })).error, null);
+  assert.equal((await admin.auth.admin.deleteUser(cId)).error, null);
+  assert.deepEqual((await admin.from('plants').select('id').eq('id', kept.id)).data, []);
+  assert.equal((await admin.rpc('account_for', { p_email: email('c') })).data, null);
+  const left = JSON.stringify([(await admin.from('plants').select('*').eq('id', given.id)).data, (await admin.from('checks').select('*').eq('plant_id', given.id)).data, (await admin.from('transfers').select('*').eq('plant_id', given.id)).data]);
+  assert.ok(!left.includes(cId) && !/c-gave|c-check|"grower":"C"/.test(left), left);
+  assert.equal((await a.rpc('previous_checks', { p_plant: given.id })).data.length, 1, 'the new owner still sees the day it was checked');
 });

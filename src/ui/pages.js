@@ -2,12 +2,11 @@
 import { daysBetween, plantStatus, suggestInterval } from '../status.js';
 import { KINDS, lookOf } from '../look.js';
 import { dueText, every, fullDay, historyText, monthDay, monthName, nextLabel, onDay, plural, weekday } from '../words.js';
+import { CHANGED, CONTACT } from '../about.js';
 import { STANDS, cutOpen, figure, lift, standing } from './pictures.js';
+import { BACK, back, chip } from './parts.js';
+import { codeForm } from './tag.js';
 import { esc } from './html.js';
-
-const chip = (href, label, extra = '') => `<a class="chip press" href="${href}" ${extra}>${label}</a>`;
-const BACK = '<svg width="10" height="17" viewBox="0 0 10 17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.500 1.500 1.500 8.500l7 7"/></svg>';
-const back = (href, label) => `<a class="chip round press" href="${href}" aria-label="${label}">${BACK}</a>`;
 
 /* ---------- Month ---------- */
 
@@ -110,7 +109,9 @@ export function plantPage({ plant, checks, previous, today }) {
   const due = status.nextCheck === null || status.daysUntilDue <= 0;
   const better = away ? null : suggestInterval(plant, checks);
   const s = STANDS[kind].big * 0.86;
-  const about = [plant.room, plant.species].filter(Boolean).join(', ');
+  const since = new Date(plant.since ?? plant.created_at);
+  const same = plant.species?.trim().toLowerCase() === plant.name.trim().toLowerCase();
+  const about = [plant.room, !same && plant.species].filter(Boolean).join(', ');
   const line = away
     ? 'Archived. It’s off your week, and its history is safe here.'
     : due
@@ -140,8 +141,14 @@ export function plantPage({ plant, checks, previous, today }) {
       </section>
       ${why}
       ${plant.notes ? `<section><h2>Notes</h2><p class="notes">${esc(plant.notes)}</p></section>` : ''}
-      <section><h2>What you’ve done</h2>${history}${previous.length ? '<p class="soft small">Checks from its last home move the next date. The suggestion learns only from yours.</p>' : ''}</section>
-      <p class="soft small">With you since ${monthDay(new Date(plant.created_at))}, ${new Date(plant.created_at).getFullYear()}.</p>
+      <section><h2>${previous.length ? 'What’s been done' : 'What you’ve done'}</h2>${history}${previous.length ? '<p class="soft small">The days from its last home count toward the next one. Tend learns how often to check from your own answers.</p>' : ''}</section>
+      ${
+        away
+          ? ''
+          : `<section><h2>Its tag, and its next home</h2><p>${plant.sold_at ? 'Its card is out. The plant leaves your week when somebody uses it.' : 'A tag on the pot tells anyone how to care for it. A card moves it to somebody else’s week.'}</p>
+        <div class="pair"><a class="act press" href="#/plant/${plant.id}/tag">${plant.tag_code ? 'See its tag' : 'Make a tag'}</a><a class="act press" href="#/plant/${plant.id}/give">${plant.sold_at ? 'See its card' : 'Give it away'}</a></div></section>`
+      }
+      <p class="soft small">With you since ${monthDay(since)}, ${since.getFullYear()}.</p>
       ${away ? '' : `<button type="button" class="quiet" data-archive="${plant.id}" data-to="true">Archive this plant</button>`}
     </div></div>`;
 }
@@ -190,8 +197,8 @@ export function howPage() {
   const part = (title, text) => `<section><h2>${title}</h2><p>${text}</p></section>`;
   const guide = (href, name) => `<a href="${href}" target="_blank" rel="noopener">${name}</a>`;
   return `<div class="page how" data-page="how">
-    <div class="card portrait"><div class="top">${back('#/plants', 'Back')}</div>
-      <span class="spot in" aria-hidden="true"><span class="cutaway-pot">${cutOpen('leafy', 1.42, false)}</span></span></div>
+    <div class="card portrait"><div class="top">${back('#/', 'Back')}</div>
+      <span class="spot in"aria-hidden="true"><span class="cutaway-pot">${cutOpen('leafy', 1.42, false)}</span></span></div>
     <div class="body">
       <section><h1 tabindex="-1">How to check the soil</h1><p>Push a finger straight down to the first knuckle, the joint nearest the tip. That’s about an inch.</p></section>
       ${part('If it’s dry', 'Water it slowly until some runs out of the bottom, then tip out the saucer. When you’re done, press Dry.')}
@@ -202,12 +209,16 @@ export function howPage() {
     </div></div>`;
 }
 
-/* ---------- Settings, sign in, and when things go wrong ---------- */
+/* ---------- Settings ---------- */
 
-export function settingsPage({ link, fresh, feedUrl, timeZone, email }) {
+export function settingsPage({ link, fresh, feedUrl, timeZone, email, me }) {
   const day = link ? new Date(link.created_at) : null;
   return `<div class="page settings" data-page="settings"><div class="card">
       <div class="top">${back('#/plants', 'Back to plants')}<h1 tabindex="-1">Settings</h1></div>
+      <section><h2>Reminders</h2>
+        <p>${me && !me.reminders ? 'Tend isn’t emailing you.' : 'An email the morning a plant needs checking. If you miss it, one more after three days, then one a week for three weeks.'}</p>
+        <button type="button" class="act press" data-reminders="${me && !me.reminders ? 'on' : 'off'}" ${me ? '' : 'disabled'}>${me && !me.reminders ? 'Email me again' : 'Stop the emails'}</button>
+      </section>
       <section><h2>In your calendar</h2>
         <p>Each plant shows up as an all-day event on the day you next feel its soil. Late ones show on today.</p>
         ${
@@ -219,30 +230,87 @@ export function settingsPage({ link, fresh, feedUrl, timeZone, email }) {
               ? `<p>Your link was made on ${monthDay(day)}. Lost it? Make a new one, and the old one stops working.</p>`
               : ''
         }
-        <button type="button" class="${fresh ? 'quiet' : link ? 'act press' : 'act main press'}" data-rotate data-has="${link ? 'yes' : ''}">${link ? 'Make a new link' : 'Make my calendar link'}</button>
+        <button type="button" class="${fresh ? 'quiet' : 'act press'}" data-rotate data-has="${link ? 'yes' : ''}">${link ? 'Make a new link' : 'Make my calendar link'}</button>
       </section>
       <section><h2>Your days</h2><p>Dates follow ${esc(timeZone.replaceAll('_', ' '))}, taken from this device.</p></section>
-      <section><h2>Your account</h2>${email ? `<p>You’re signed in as ${esc(email)}.</p>` : ''}<button type="button" class="act press" data-signout>Sign out</button></section>
+      <section><h2>Your account</h2>${email ? `<p>You’re signed in as ${esc(email)}.</p>` : ''}
+        <button type="button" class="act press" data-signout>Sign out</button>
+        <button type="button" class="quiet" data-signout="all">Lost a phone? Sign out everywhere</button>
+        <p class="links"><a href="#/privacy">What Tend keeps</a><a href="#/leave">Delete my account</a></p></section>
     </div></div>`;
 }
 
-export function signInPage({ email = '', error = '', sent = false, magic = false } = {}) {
+/* ---------- Signing in ---------- */
+
+// way: 'code' or 'password'. step: 'ask', or 'code' once one is on its way.
+export function signInPage({ step = 'ask', way = 'code', email = '', error = '', digits = 8, again = false } = {}) {
   const row = [['trad', -122, 3], ['spider', -56, 2], ['pothos', 12, 2], ['anthurium', 82, 3], ['snake', 140, 1]];
   const f = 0.5;
   const scene = row.map(([k, x, z]) => `<span class="member" style="left:${x}px;z-index:${z}">${standing(k, STANDS[k].big * f)}</span>`).join('');
+  const ask = `<form class="body fields" data-signin="${way}" novalidate>
+      <label>Email<input name="email" type="email" required autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" value="${esc(email)}" /></label>
+      ${way === 'code' ? '' : '<label>Password<input name="password" type="password" required autocomplete="current-password" /></label>'}
+      <p class="wrong" role="alert" ${error ? '' : 'hidden'}>${esc(error)}</p>
+      <button class="act main press" type="submit">${way === 'code' ? 'Email me a code' : 'Sign in'}</button>
+      <button type="button" class="quiet" data-way="${way === 'code' ? 'password' : 'code'}">${way === 'code' ? 'Use a password' : 'Email me a code instead'}</button>
+      <p class="soft small">New here? You join with the card that comes with a plant. Point your phone’s camera at the code on it. <a href="#/privacy">What Tend keeps about you</a></p></form>`;
   return `<div class="page signin" data-page="signin">
     <div class="card portrait"><div class="who"><h1 tabindex="-1">Tend</h1><p>Shows you which plant to check, and when.</p></div><span class="spot" aria-hidden="true">${scene}</span></div>
-    ${
-      sent
-        ? `<div class="body"><h2>Check your email</h2><p>A sign-in link is on its way to ${esc(email)}.</p></div>`
-        : `<form class="body fields" data-signin novalidate>
-      <label>Email<input name="email" type="email" required autocomplete="username" inputmode="email" value="${esc(email)}" /></label>
-      ${magic ? '' : '<label>Password<input name="password" type="password" required autocomplete="current-password" /></label>'}
-      <p class="wrong" role="alert" ${error ? '' : 'hidden'}>${esc(error)}</p>
-      <button class="act main press" type="submit">${magic ? 'Email me a link' : 'Sign in'}</button>
-      <p class="soft small">Tend is private for now.</p></form>`
-    }</div>`;
+    ${step === 'code' ? `<div class="body fields">${codeForm({ email, digits, error, again, submit: 'Sign in', attr: 'data-signin="enter"' })}</div>` : ask}</div>`;
 }
+
+/* ---------- What Tend keeps, and leaving ---------- */
+
+// Every sentence here has to stay true. If you change what Tend stores, who it shows it to, or which
+// companies it runs on, change this first. docs/security.md says where each one comes from.
+export function privacyPage() {
+  const part = (title, ...text) => `<section><h2>${title}</h2>${text.map((t) => `<p>${t}</p>`).join('')}</section>`;
+  return `<div class="page words-only" data-page="privacy"><div class="card"><div class="top">${back('#/', 'Back')}<h1 tabindex="-1">What Tend keeps</h1></div>
+    <div class="text">
+      <p>Tend is made by Edima Essien, a student in Windsor, Ontario. It has no ads and no trackers, and what you write is never sold.</p>
+      ${part(
+        'About you',
+        'Your email address, to send you a code when you sign in and a reminder when a plant needs checking. Your time zone, so a day ends at your midnight.',
+        'So you stay signed in, a mark for each browser you use, and when it was last here. So you don’t get two emails a day, the days Tend wrote to you.',
+      )}
+      ${part('About your plants', 'What you write about them, and when you checked them. When a plant changes hands: who gave it, who got it, and when.')}
+      ${part(
+        'Who sees it',
+        '<b>Other people see nothing about you unless you choose it.</b> Edima runs Tend, so he can open the database when something needs fixing.',
+        'A tag on a pot opens a page for anyone who scans it: the name on the tag, how to care for the plant, and who grew it if they said yes. It never says who has the plant now.',
+        'Give a plant away, and its next owner gets the words on its card, its kind, how often you check it and the days you did. Not your own name for it, your notes, your room, or who you are.',
+        'If your plant came from an event, the group that ran it may be told how many of its plants are still being checked after 30, 60 and 90 days. Only totals, never names.',
+      )}
+      ${part(
+        'Where it is',
+        'The database is in Canada and runs on Supabase. The website runs on Netlify. Emails go out through Resend, which keeps a copy of each for 30 days in the United States. These companies also keep technical logs for a while, and those can include your internet address.',
+        'In your browser, Tend keeps what signs you in, and whether you like to use a code or a password. While you wait for a code, it also keeps the address you typed, until you close the tab. Nothing follows you to other sites.',
+      )}
+      ${part(
+        'Leaving',
+        'Delete your account in Settings, and your plants, checks, notes and address are gone at once. Emails already sent stay with Resend until their 30 days are up.',
+        'A plant you gave away belongs to somebody else, so it keeps the name on its tag and the days it was checked. If you wrote who grew it, that comes off.',
+        'Asked for a code and never used it? That address is deleted after a week.',
+      )}
+      ${part('Good to know', 'Tend is for people 16 and older. You can stop the reminders in Settings, or from any reminder.')}
+      ${part('Questions', `Anything unclear, or want your name off a tag? Write to ${CONTACT ? `<a href="mailto:${CONTACT}">${CONTACT}</a>` : '<mark>an address Edima still has to pick</mark>'}.`)}
+      <p class="soft small">Last changed ${CHANGED}.</p>
+    </div></div></div>`;
+}
+
+export function leavePage({ plants, checks, out }) {
+  const parts = [plants ? `your ${plural(plants, 'plant')}` : '', checks ? `the ${plural(checks, 'time')} you checked them` : '', 'your notes', 'your email address'].filter(Boolean);
+  return `<div class="page settings leave" data-page="leave"><div class="card">
+      <div class="top">${back('#/settings', 'Back to settings')}<h1 tabindex="-1">Delete your account</h1></div>
+      <section><p>This deletes ${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}. It happens at once, and Tend keeps no copy.</p>
+        ${out ? `<p>${out === 1 ? 'The card you have out stops' : `The ${out} cards you have out stop`} working.</p>` : ''}
+        <p>A plant you already gave away keeps the name on its tag and the days it was checked. If you wrote who grew it, that comes off.</p>
+        ${plants ? '<button type="button" class="act press" data-save-copy>Save a copy first</button>' : ''}
+        <button type="button" class="act press gone" data-erase>Delete everything</button></section>
+    </div></div>`;
+}
+
+/* ---------- When there's only something to say ---------- */
 
 export const messagePage = (title, text, button = '') =>
   `<div class="page message" data-page="message"><div class="card"><h1 tabindex="-1">${title}</h1><p>${esc(text)}</p>${button || '<a class="act main press" href="#/">Back to your week</a>'}</div></div>`;

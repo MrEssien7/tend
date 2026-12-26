@@ -187,6 +187,16 @@ flow('going back closes the check instead of leaving the app', 'due', async (t) 
   await t.page.waitForTimeout(400);
   assert.equal(await t.page.evaluate(() => document.body.dataset.view), 'week', 'a double press doesn’t open the month');
   await t.see('.say h2', 'White Champion Anthurium');
+  // Two presses before the first has gone anywhere: still only one step back, not out of Tend.
+  await t.ask();
+  await t.page.evaluate(() => ['', ''].forEach(() => document.querySelector('.notnow').click()));
+  await t.page.waitForTimeout(500);
+  await t.idle();
+  await t.go('#/plants');
+  await t.press('.shelf a');
+  await t.page.locator('[data-back]').waitFor();
+  await t.page.evaluate(() => ['', ''].forEach(() => document.querySelector('[data-back]').click()));
+  await t.see('.page h1', 'Plants');
 });
 
 flow('no connection: it says so, keeps the question, and works the second time', 'due', async (t) => {
@@ -197,6 +207,7 @@ flow('no connection: it says so, keeps the question, and works the second time',
   assert.equal(await t.page.locator('#week').getAttribute('data-mode'), 'ask');
   await t.page.evaluate(() => void (globalThis.demoOffline = false));
   await t.press('[data-dismiss]');
+  await t.page.waitForTimeout(500); // the question is new again, so the guard against a double press is too
   await t.press('[data-answer=watered]');
   await t.see('.say h2', 'Done for today');
 });
@@ -257,6 +268,7 @@ flow('settings: a calendar link shown once, then out and in again', 'due', async
   assert.equal(await t.page.locator('#feed').count(), 0);
   await t.press('[data-signout]');
   await t.see('.page h1', 'Tend');
+  await t.press('[data-way]'); // a password, for accounts that have one
   await t.page.locator('[name=email]').fill('a@example.com');
   await t.page.locator('[name=password]').fill('x');
   await t.press('[type=submit]');
@@ -268,4 +280,115 @@ flow('unknown addresses say so', 'due', async (t) => {
     await t.go(hash);
     await t.see('.page h1', 'It isn’t here');
   }
+});
+
+/* ---------- Tags, cards, and the way in and out ---------- */
+
+flow('a tag: the warning first on a plant that can kill a cat, and no account needed', 'lily', async (t) => {
+  await t.see('.tag h1', 'Easter lily');
+  assert.match(await t.text('.facts div'), /^Pets/, 'before the water');
+  assert.equal(await t.page.locator('.nav, [data-tab]').first().isVisible(), false);
+  await t.press('.sheet .act');
+  await t.see('.page h1', 'How to check the soil');
+  await t.press('[data-back]');
+  await t.see('.tag h1', 'Easter lily');
+});
+
+flow('handed a plant: the plant first, then an address, then a code, and it stands on its day', 'card', async (t) => {
+  await t.see('.tag h1', 'Golden pothos');
+  assert.equal(await t.page.locator('.sheet input').count(), 0, 'no form before you know what it is');
+  await t.see('.sheet', 'Tend will email you that morning.');
+  await t.press('[data-take]');
+  await t.press('.sheet [type=submit]');
+  await t.see('.sheet .wrong', 'Type your email address first.');
+  await t.page.locator('[name=email]').fill('maya@example.com');
+  await t.press('.sheet [type=submit]');
+  await t.see('.sheet h2', 'Type the code');
+  await t.page.locator('.demo-mail b').waitFor();
+  const code = (await t.text('.demo-mail b')).replace(/\D/g, '');
+  await t.press('.demo-mail');
+  assert.equal(await t.page.locator('[data-code=again]').isDisabled(), true, 'one code at a time');
+  await t.page.locator('[name=code]').pressSequentially(code.slice(0, 5));
+  assert.equal(await t.page.locator('[name=code]').inputValue(), `${code.slice(0, 4)} ${code[4]}`);
+  await t.page.locator('[name=code]').pressSequentially(code.slice(5)); // the last number sends it
+  await t.see('.say h2', 'Golden pothos');
+  await t.see('.say p', 'It’s yours.');
+  assert.equal(await t.page.evaluate(() => history.state.depth), 0, 'the card isn’t behind Back');
+});
+
+// A code half covered by a panel can't be scanned, and that has happened once.
+const inTheOpen = (t) =>
+  t.page.evaluate(() => {
+    const svg = document.querySelector('.ticket .qr');
+    const b = svg.getBoundingClientRect();
+    const spots = [[0.05, 0.05], [0.95, 0.05], [0.05, 0.95], [0.95, 0.95], [0.5, 0.5]];
+    return b.top >= 0 && b.bottom <= innerHeight && spots.every(([x, y]) => svg.contains(document.elementFromPoint(b.left + b.width * x, b.top + b.height * y)));
+  });
+
+flow('giving a plant away: the whole code is in the open, and the plant can stay after all', 'give', async (t) => {
+  await t.press('.pair a:last-child');
+  await t.press('.writing [type=submit]');
+  await t.see('.ticket .name', 'Pothos is yours');
+  await t.page.waitForTimeout(700);
+  assert.equal(await inTheOpen(t), true);
+  await t.press('[data-back]');
+  await t.see('.plant-page', 'Its card is out');
+  await t.press('.pair a:last-child');
+  await t.see('.ticket .name', 'Pothos is yours');
+  await t.press('[data-keep]');
+  await t.page.locator('.plant-page').waitFor();
+  assert.doesNotMatch(await t.text('.plant-page'), /Its card is out/);
+});
+
+flow('its tag: the words are suggested, and both sides go to the printer', 'give', async (t) => {
+  await t.press('.pair a:first-child');
+  assert.equal(await t.page.locator('[name=public_name]').inputValue(), 'Pothos', 'the kind, not your own name for it');
+  await t.page.locator('[name=public_name]').fill('');
+  await t.press('.writing [type=submit]');
+  await t.see('.wrong', 'name');
+  await t.page.locator('[name=public_name]').fill('Golden pothos');
+  await t.page.locator('[name=grower]').fill('Edima');
+  await t.press('.writing [type=submit]');
+  await t.press('[data-print=tag]');
+  await t.page.locator('.demo-paper .tag').first().waitFor();
+  assert.equal(await t.page.locator('.demo-paper .tag').count(), 2);
+  const [a, b] = await t.page.locator('.demo-paper .tag').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  assert.ok(Math.abs(a - b) < 1, 'folded, the edges meet');
+});
+
+flow('signing in with a code, and a wrong one first', 'out', async (t) => {
+  await t.see('.page h1', 'Tend');
+  await t.press('[type=submit]');
+  await t.see('.wrong', 'Type your email address first.');
+  await t.page.locator('[name=email]').fill('you@example.com');
+  await t.press('[type=submit]');
+  await t.page.locator('.demo-mail b').waitFor();
+  const code = (await t.text('.demo-mail b')).replace(/\D/g, '');
+  await t.press('.demo-mail');
+  await t.page.locator('[name=code]').pressSequentially(String(99999999 - Number(code)).padStart(8, '0'));
+  await t.see('.wrong', 'doesn’t match');
+  await t.page.locator('[name=code]').fill('');
+  await t.page.locator('[name=code]').pressSequentially(code);
+  await t.page.waitForFunction(() => document.body.dataset.view === 'week');
+});
+
+flow('leaving: a double press isn’t a yes, a second one is', 'due', async (t) => {
+  await t.go('#/settings');
+  await t.press('a[href="#/leave"]');
+  await t.see('.page', 'your 6 plants');
+  await t.page.locator('[data-erase]').dblclick({ force: true });
+  await t.see('[data-erase]', 'Press again');
+  await t.page.waitForTimeout(900);
+  await t.press('[data-erase]');
+  await t.see('.page h1', 'It’s all gone');
+});
+
+flow('moving on from a card before your plants have loaded still gets you there', 'card', async (t) => {
+  await t.see('.tag h1', 'Golden pothos');
+  await t.page.evaluate(() => demoStart('give')); // signed in, still on the card, and off to a plant in the same breath
+  await t.see('.plant-page h1', 'Golden pothos');
+  await t.page.evaluate(() => demoStart('tag'));
+  await t.see('.tag h1', 'Golden pothos');
+  await t.page.evaluate(() => demoStart('due'));
+  await t.page.waitForFunction(() => document.body.dataset.view === 'week' && document.querySelector('.say h2')?.textContent);
 });

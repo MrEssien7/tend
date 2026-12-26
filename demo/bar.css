@@ -10,3 +10,12 @@
 #demo .menu span { font-weight: 400; color: #dcc6b8; }
 #demo :focus-visible { outline-color: currentColor; outline-offset: -3px; }
 @media (min-width: 900px) { :root { --top: calc(118px + var(--safe)) !important; } #demo { background: none; justify-content: flex-start; left: 50%; right: auto; transform: translateX(-50%); } #demo .menu { left: 0; right: auto; width: 420px; } }
+.demo-mail { position: fixed; z-index: 60; left: 50%; top: 46px; width: min(100vw - 24px, 400px); transform: translateX(-50%); padding: 12px 18px 14px; border-radius: 22px; background: #fff; color: #1d1d1f; box-shadow: 0 16px 44px rgba(40, 20, 10, .32); font: 15px/1.35 system-ui, sans-serif; cursor: pointer; animation: demo-drop .5s cubic-bezier(.32, .72, 0, 1); }
+.demo-mail[hidden], .demo-scan[hidden] { display: none; }
+.demo-mail small, .demo-mail span { display: block; color: #6e6e73; font-size: 13px; }
+.demo-mail i { font-style: normal; }
+.demo-mail b { display: block; margin: 1px 0; font-weight: 600; }
+@keyframes demo-drop { from { opacity: 0; transform: translate(-50%, -40px); } }
+.demo-scan { height: 42px; padding: 0 20px; border: 0; border-radius: 21px; background: #1f5e4a; color: #fff; font: 600 14.5px system-ui, sans-serif; max-width: 100%; cursor: pointer; }
+.demo-paper { position: fixed; z-index: 70; inset: 0; overflow: auto; padding: 30px 16px 60px; background: #fff; }
+.demo-paper > p:first-of-type { margin: 0 0 18px; color: #6e6e73; font: 14px system-ui, sans-serif; }
